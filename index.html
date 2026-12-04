@@ -12597,6 +12597,125 @@ function fetchVisitorFeedViaGitHub(){
     document.head.appendChild(script);
   });
 }
+/* split-board page channels (Dec 4, 2026): the published board
+   outgrew the GitHub contents API's 1,000,000-byte per-file limit
+   (state.json crossed it Dec 4), and that API is the only road
+   into CSP-walled servings like the PC app window. state.json is
+   now a small core naming page files under board/ for the three
+   large arrays (pianoTakes, instrumentTakes, mixes); each page is
+   fetched through the same two channels as the board itself —
+   direct fetch first, the GitHub contents-API script channel on
+   failure — and resolveBoardPages reassembles the identical feed
+   object before anything downstream sees it. A page set whose
+   counts do not add up to the core's counts never assembles: the
+   arrival is treated as a failed fetch and retried, so a
+   half-published generation can never land */
+function fetchRepoFileLive(repoPath){
+  var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 12000) : null;
+  var opts = { cache:'no-store' };
+  if (ctrl) opts.signal = ctrl.signal;
+  return fetch('https://raw.githubusercontent.com/kittyxero/xero-state/main/' + repoPath, opts).then(function(res){
+    if (!res.ok) throw new Error('repo file answered ' + res.status);
+    return res.json();
+  }).then(function(obj){
+    if (timer) clearTimeout(timer);
+    return obj;
+  }, function(err){
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+function fetchRepoFileViaGitHub(repoPath){
+  return new Promise(function(resolve, reject){
+    var cbName = '__xeroPageGh' + (++visitorJsonpSeq).toString(36)
+      + Math.floor(Math.random() * 1e9).toString(36);
+    var script = null;
+    var done = false;
+    var timer = setTimeout(function(){ finish(new Error('page GitHub channel timed out')); }, 20000);
+    function finish(err, obj){
+      if (done) return; done = true;
+      clearTimeout(timer);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (script && script.parentNode) script.parentNode.removeChild(script);
+      if (err) reject(err); else resolve(obj);
+    }
+    window[cbName] = function(envelope){
+      try {
+        if (!envelope || typeof envelope !== 'object' || !envelope.data
+            || typeof envelope.data.content !== 'string'){
+          finish(new Error('page GitHub channel answered empty')); return;
+        }
+        if (envelope.meta && typeof envelope.meta.status === 'number' && envelope.meta.status !== 200){
+          finish(new Error('page GitHub channel answered ' + envelope.meta.status)); return;
+        }
+        var bin = atob(envelope.data.content.replace(/\s+/g, ''));
+        var text;
+        if (typeof TextDecoder === 'function'){
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          text = new TextDecoder('utf-8').decode(bytes);
+        } else {
+          text = decodeURIComponent(escape(bin));
+        }
+        var obj = JSON.parse(text);
+        if (!obj || typeof obj !== 'object'){ finish(new Error('page GitHub channel carried no page')); return; }
+        finish(null, obj);
+      } catch (e) { finish(e); }
+    };
+    script = document.createElement('script');
+    script.async = true;
+    script.onerror = function(){ finish(new Error('page GitHub channel failed to load')); };
+    script.src = 'https://api.github.com/repos/kittyxero/xero-state/contents/' + repoPath
+      + '?callback=' + cbName;
+    document.head.appendChild(script);
+  });
+}
+function fetchBoardPageFile(repoPath){
+  return fetchRepoFileLive(repoPath).then(null, function(){
+    return fetchRepoFileViaGitHub(repoPath);
+  });
+}
+var BOARD_PAGE_KEYS = ['pianoTakes', 'instrumentTakes', 'mixes'];
+var BOARD_PAGE_COUNT_FIELDS = { pianoTakes: 'pianoTakesCount', instrumentTakes: 'instrumentTakesCount', mixes: 'mixesCount' };
+function resolveBoardPages(feed){
+  var manifest = (feed && feed.boardPages) || {};
+  var byKey = {};
+  var jobs = [];
+  BOARD_PAGE_KEYS.forEach(function(key){
+    var files = Array.isArray(manifest[key]) ? manifest[key] : [];
+    byKey[key] = files.map(function(){ return null; });
+    files.forEach(function(file, idx){
+      jobs.push(fetchBoardPageFile(file).then(function(body){
+        if (!body || !Array.isArray(body.entries) || body.key !== key)
+          throw new Error('board page shape mismatch');
+        byKey[key][idx] = body;
+      }));
+    });
+  });
+  return Promise.all(jobs).then(function(){
+    for (var k = 0; k < BOARD_PAGE_KEYS.length; k++){
+      var key = BOARD_PAGE_KEYS[k];
+      var bodies = byKey[key];
+      var all = [];
+      var total = null;
+      for (var i = 0; i < bodies.length; i++){
+        if (!bodies[i]) return null;
+        if (total === null) total = bodies[i].total;
+        if (bodies[i].total !== total) return null;
+        for (var j = 0; j < bodies[i].entries.length; j++) all.push(bodies[i].entries[j]);
+      }
+      if (total !== null && all.length !== total) return null;
+      var cf = feed[BOARD_PAGE_COUNT_FIELDS[key]];
+      if (typeof cf === 'string' && cf.trim() !== '') cf = Number(cf);
+      if (typeof cf === 'number' && isFinite(cf) && all.length !== cf) return null;
+      feed[key] = all;
+    }
+    delete feed.boardPages;
+    delete feed.feedFormat;
+    return feed;
+  }, function(){ return null; });
+}
 var visitorFeedRetryCount = 0;
 function scheduleVisitorFeedRetry(){
   /* quick retries only until the first board lands: once a
@@ -12651,6 +12770,25 @@ function fetchVisitorFeed(){
     feedPromise = fetchVisitorFeedLive();
   }
   function boardArrived(feed){
+    /* split-board resolution (Dec 4, 2026): a feedFormat-2 core
+       is reassembled from its board page files before the exact
+       arrival path below runs — nothing downstream can tell the
+       board arrived in pieces. A core whose pages cannot be
+       fetched or do not add up is treated as a failed fetch and
+       retried, never applied in part. A feed with no manifest is
+       the old single-file shape and passes straight through */
+    if (feed && typeof feed === 'object' && feed.feedFormat === 2 && feed.boardPages){
+      resolveBoardPages(feed).then(function(assembled){
+        if (assembled){ boardArrivedWhole(assembled); }
+        else { visitorFeedFetchInFlight = false; scheduleVisitorFeedRetry(); }
+      }, function(){
+        visitorFeedFetchInFlight = false; scheduleVisitorFeedRetry();
+      });
+      return;
+    }
+    boardArrivedWhole(feed);
+  }
+  function boardArrivedWhole(feed){
     visitorFeedFetchInFlight = false;
     /* the race guard (round-2 R1): a board fetch started before
        his brain landed can resolve AFTER it — and board state
