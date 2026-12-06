@@ -178,12 +178,13 @@
   .dial-name{ font-size:9.5px; font-weight:700; letter-spacing:.8px; color:#4A6B8A; text-transform:uppercase; }
   /* ---- his bluebox: a drawer that rises from the bottom edge
      of the town frame, opened by its button in the masthead.
-     The "Leave him a note" box inside delivers into the REAL
-     bluebox inbox his brain reads: the the-brain artifact's notes
-     store, the one its own leaveNote action writes and its ticks
-     drain. The list below is that store's notes list, loaded
-     from the brain with its real read state each time the panel
-     opens; the brain's inbox is the single source of truth ---- */
+     The note list inside renders from the published feed's
+     shrineNotes — the export of his real inbox (the Pi's
+     shrine_notes) that state.json carries, with each note's
+     real read state and his reply when he has made one.
+     Leaving a note hands it to GitHub as a pre-filled issue
+     on his state repo (see the send handler in the script);
+     his inbox is the single source of truth ---- */
   /* the three drawer buttons are plain masthead buttons (the
      .hud button look above) with an .on state while open */
   #bluebox-tab.on, #work-tab.on, #kept-tab.on{ color:#FFFFFF; background:var(--accent); border-color:#1E5C8C; }
@@ -359,7 +360,6 @@
   #feed-head::-webkit-scrollbar-track{ background:rgba(127,178,217,.18); }
   #feed-count{ font-weight:700; letter-spacing:.5px; color:#4A6B8A; font-variant-numeric:tabular-nums; font-size:11px; }
   .feed-count-line{ display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
-  #feed-build-stamp{ font-weight:400; letter-spacing:.3px; color:#4A6B8A; opacity:.7; font-size:9.5px; font-variant-numeric:tabular-nums; }
   #feed-sync-note{ display:block; flex:none; width:150px; min-height:28px; padding:10px 8px; box-sizing:border-box; font-size:10px; font-weight:400; letter-spacing:0; line-height:1.4; color:#4A6B8A; background:#D8EFFF; border-right:1px solid var(--line); overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; overflow-wrap:break-word; scrollbar-width:thin; scrollbar-color:#7FB2D9 rgba(127,178,217,.18); }
   #feed-sync-note::-webkit-scrollbar{ width:6px; }
   #feed-sync-note::-webkit-scrollbar-thumb{ background:#7FB2D9; border-radius:3px; }
@@ -545,7 +545,7 @@
     #ticker{ height:32px; }
   }
   @media (max-width:560px){
-    :root{ --strip-h:112px; --gap:8px; --mast-h:112px; }
+    :root{ --strip-h:112px; --gap:8px; --mast-h:140px; }
     /* the masthead compacts: title + handle + place on the first
        line, then the buttons WRAP onto as many rows as they need
        — every control on screen at once, nothing off the edge.
@@ -554,9 +554,16 @@
        buttons in a ~374px box, so BLUE BOX was clipped mid-word
        and HIS WORK / HIS SHELF lived off the right edge behind a
        swipe the page gave no sign of. The masthead grows to fit
-       the wrapped rows — --mast-h above is sized for two button
-       rows at this width — and the town frame below moves with
-       it, since it hangs from --mast-h.) */
+       the wrapped rows — and the town frame below moves with
+       it, since it hangs from --mast-h.)
+       (Dec 4: --mast-h here was 112px, but the wrapped masthead
+       at 390px actually measures 133–138px — title row, two
+       button rows, ticker — so everything hanging from it
+       started 21–26px too high: the minimap's top and the dial
+       rail's top slid under the masthead and were cut off.
+       --mast-h is now 140px: the measured height with a couple
+       of px of clearance, so the map (top right) and the rail
+       sit fully below the masthead. Desktop is untouched.) */
     .mast-main{ height:auto; min-height:70px; flex-wrap:wrap; align-content:center; row-gap:5px; padding:5px 8px; overflow:visible; }
     #topbar .title{ font-size:13px; letter-spacing:1px; }
     #topbar .handle{ font-size:11.5px; }
@@ -682,16 +689,16 @@
 </div>
 
 <div id="dialrail" class="hud" aria-label="How he feels">
-  <div class="dial"><div class="dial-face"><span class="dial-val" id="feel-energy">–</span></div><span class="dial-name">Spark</span></div>
-  <div class="dial"><div class="dial-face"><span class="dial-val" id="feel-mood">–</span></div><span class="dial-name">Mood</span></div>
+  <div class="dial"><div class="dial-face"><span class="dial-val" id="feel-energy">–</span></div><span class="dial-name">Pep</span></div>
+  <div class="dial"><div class="dial-face"><span class="dial-val" id="feel-joy">–</span></div><span class="dial-name">Glow</span></div>
   <div class="dial"><div class="dial-face"><span class="dial-val" id="feel-wonder">–</span></div><span class="dial-name">Curiosity</span></div>
-  <div class="dial"><div class="dial-face"><span class="dial-val dial-val-sm" id="feel-sleep">–</span></div><span class="dial-name">Sleep</span></div>
+  <div class="dial"><div class="dial-face"><span class="dial-val" id="feel-mood">–</span></div><span class="dial-name">Rest</span></div>
 </div>
 
 <div id="feed-wrap" class="hud plate" aria-label="His Beats — his Daily Beats as a filmstrip, oldest first">
   <div id="feed-head">
     <span class="feed-title">HIS BEATS</span>
-    <div class="feed-count-line"><span id="feed-count" aria-live="polite"></span><span id="feed-build-stamp"></span></div>
+    <div class="feed-count-line"><span id="feed-count" aria-live="polite"></span></div>
     <div class="feed-jumps">
       <button class="feed-jump" id="feed-bottom" type="button" title="Jump to his oldest beat">← Oldest</button>
       <button class="feed-jump" id="feed-top" type="button" title="Jump to his newest beat">Newest →</button>
@@ -712,7 +719,7 @@
   <div class="bluebox-body">
     <div class="bb-col">
     <p class="bluebox-note">Notes and drawings left here go into The Blue Box, by his front door. He checks it when he passes, and reads what he finds there.</p>
-    <p class="view-note"><b>View-only for now:</b> this shared page can't reach Xero right now, so new notes can't be sent from here yet. You can still see the notes already in The Blue Box below.</p>
+    <p class="view-note"><b>How a note gets to him:</b> pressing “Leave the note” opens GitHub in a new tab with your note already written in — press Submit there (GitHub will ask you to sign in) and it lands in his inbox within a few minutes. The notes he has received are listed below.</p>
     <label class="bluebox-label" for="bluebox-input">LEAVE HIM A NOTE</label>
     <textarea id="bluebox-input" rows="3" maxlength="240" placeholder="Write something for him…"></textarea>
     <button id="bluebox-send" type="button">Leave the note</button>
@@ -753,23 +760,23 @@
   <div class="bluebox-body">
     <div class="work-sec-head">PAINTINGS HE'S FINISHED</div>
     <div id="work-art"></div>
-    <div id="work-art-empty">He hasn't made anything yet.</div>
+    <div id="work-art-empty">His paintings are still loading…</div>
     <div class="work-sec-head">PIECES HE'S SAVED</div>
     <ul id="work-pieces"></ul>
-    <div id="work-pieces-empty">He hasn't saved a piece yet.</div>
+    <div id="work-pieces-empty">His saved pieces are still loading…</div>
     <div class="work-sec-head">MIXES — PIECES HE'S LAYERED AT THE DESK</div>
     <ul id="work-mixes"></ul>
     <div id="work-mixes-empty">His mixes are still loading…</div>
     <div class="work-sec-head">OTHER INSTRUMENTS — TAKES HE'S RECORDED</div>
     <ul id="work-inst-takes"></ul>
-    <div id="work-inst-empty">No takes on other instruments in his record yet.</div>
+    <div id="work-inst-empty">His other-instrument takes are still loading…</div>
     <div class="work-sec-head">GAMES HE'S MADE</div>
     <ul id="work-games"></ul>
-    <p id="work-games-empty">He hasn't made a game yet — when he does, it will be playable right here.</p>
+    <p id="work-games-empty">His games are still loading…</p>
     <div class="work-sec-head">SAVED PIANO TAKES</div>
     <div id="work-takes-status" role="status">Loading his saved takes…</div>
     <ul id="work-takes"></ul>
-    <div id="work-takes-empty">He hasn't recorded anything yet.</div>
+    <div id="work-takes-empty">His saved takes are still loading…</div>
   </div>
 </div>
 
@@ -1051,6 +1058,7 @@ function earlySha256HexSync(str){
 })();
 </script>
 <script src="assets/three.min.js" onerror="window.__threeScriptFailed = true;"></script>
+<script src="assets/meshopt_decoder.js"></script>
 <script>
 /* DEFERRED INIT (Nov 23, baseline-load fix): everything in
    this script used to execute synchronously while the document
@@ -1157,6 +1165,20 @@ function assetUrl(rel){
   try { return new URL(rel, window.location.href).href; } catch (e) {}
   try { return new URL(rel, document.baseURI).href; } catch (e) {}
   return rel;
+}
+/* a GLTFLoader for the town's always-loaded models (Dec 4,
+   loading fix): Xero's body GLB and the tree GLB are stored
+   Meshopt-compressed (geometry only — their textures are
+   byte-identical to the originals, and the decoded vertices
+   match the originals to within 0.1 mm), so their loaders
+   carry the Meshopt decoder (assets/meshopt_decoder.js,
+   loaded with the page). The Music Shop instrument models
+   are stored uncompressed and keep their plain loader,
+   exactly as before */
+function townGlbLoader(){
+  var loader = new THREE.GLTFLoader();
+  if (window.MeshoptDecoder && loader.setMeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
+  return loader;
 }
 
 /* ================================================================
@@ -1842,9 +1864,14 @@ scene.add(plaza);
    r 8.6 dirt rim, so a dirt bank remains all round to stand
    on), seated just over the plaza top (0.16) with two pale
    ripple rings — the town's flat treatment, no new assets.
-   The water is solid to walk into: one round collider at the
-   water's edge, in the same collider set as everything else,
-   so neither the visitor nor any puppet stands in the pond.
+   The water is solid to walk into — EXCEPT along the bridge:
+   since the bridge landing (Dec 3, below) the pond is crossed
+   by a wooden deck in an X, with a small gazebo at its centre,
+   and the water's boundary in the collider set is a ring of
+   discs that leaves the two deck lines and the gazebo floor
+   open (see addPondColliders with the colliders below), so
+   the square can be walked through its middle while the rest
+   of the water still stops at the waterline as it always did.
    His own stand points for the square moved to the rim ring
    with this landing (resident start + the town-level anchor
    in applyBrainNow) — he fishes from the bank, never the
@@ -1873,8 +1900,228 @@ scene.add(pondWater);
   ripple.rotation.x = -Math.PI/2; ripple.position.y = 0.192;
   scene.add(ripple);
 });
-/* (the pond's water collider is registered with the collider
-   set below — the colliders array is only initialised there) */
+/* THE BRIDGE + GAZEBO (Dec 3, the owner's order: "a small gazebo
+   in the middle of the pond... a tiny bridge directly through
+   the middle... in an X formation so it connects to the path"):
+   two straight wooden spans crossing corner to corner over the
+   water, landing on the dirt bank just past the waterline on
+   all four diagonal sides, and a small open gazebo where they
+   cross at the centre. The town's flat treatment in its own
+   palette (the woodMat / woodDarkMat colours, mixed here
+   because those materials are only defined further down):
+   deck tops at 0.315 — clear of the water (0.185) and one low
+   step up from the bank (0.16) — on dark pilings that stand on
+   the plaza bed under the shallows, so nothing floats. The
+   gazebo floor stands a touch proud of the decks (0.33), a
+   threshold step up into it; its four posts stand on the axes
+   so the deck lines pass between them, and its roof is a plain
+   slate-grey cone. The walkable boundary that matches all this
+   is registered with the collider set below (addPondColliders)
+   — the X is genuinely crossable, not just drawn */
+var bridgeWoodMat = new THREE.MeshStandardMaterial({ color:0x6e6259, roughness:0.85, metalness:0 });
+var bridgeDarkMat = new THREE.MeshStandardMaterial({ color:0x54504c, roughness:0.9, metalness:0 });
+var bridgeGroup = new THREE.Group();
+var POND_DECK_TOP = 0.315;
+[Math.PI / 4, -Math.PI / 4].forEach(function(rot){
+  var deck = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.1, 2.0), bridgeWoodMat);
+  deck.position.y = POND_DECK_TOP - 0.05; deck.rotation.y = rot;
+  deck.castShadow = true; deck.receiveShadow = true;
+  bridgeGroup.add(deck);
+  var beam = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.07, 2.24), bridgeDarkMat);
+  beam.position.y = 0.235; beam.rotation.y = rot;   /* the dark rim under the deck edge: its underside (0.20) clears the water (0.185) and the ripple rings (0.192) */
+  bridgeGroup.add(beam);
+});
+[[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function(d){
+  var ux = d[0] * Math.SQRT1_2, uz = d[1] * Math.SQRT1_2, px = -uz, pz = ux;
+  [3.4, 6.2, 7.5].forEach(function(rho){
+    [-0.85, 0.85].forEach(function(off){
+      var pile = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.34, 8), bridgeDarkMat);
+      pile.position.set(ux * rho + px * off, 0.07, uz * rho + pz * off);
+      bridgeGroup.add(pile);
+    });
+  });
+});
+var gazeboGroup = new THREE.Group();
+var gzFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.16, 28), bridgeWoodMat);
+gzFloor.position.y = 0.25; gzFloor.castShadow = true; gzFloor.receiveShadow = true;
+gazeboGroup.add(gzFloor);
+var gzSkirt = new THREE.Mesh(new THREE.CylinderGeometry(2.06, 2.06, 0.07, 28), bridgeDarkMat);
+gzSkirt.position.y = 0.225;
+gazeboGroup.add(gzSkirt);
+[[1.65, 0], [-1.65, 0], [0, 1.65], [0, -1.65]].forEach(function(p){
+  var post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.1, 0.15), bridgeDarkMat);
+  post.position.set(p[0], 0.33 + 1.05, p[1]); post.castShadow = true;
+  gazeboGroup.add(post);
+});
+var gzRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.05, 28),
+  new THREE.MeshStandardMaterial({ color:0x66707c, roughness:0.9, metalness:0 }));
+gzRoof.position.y = 0.33 + 2.1 + 0.52; gzRoof.castShadow = true;
+gazeboGroup.add(gzRoof);
+var gzCap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), bridgeDarkMat);
+gzCap.position.y = 0.33 + 2.1 + 1.05 + 0.08;
+gazeboGroup.add(gzCap);
+bridgeGroup.add(gazeboGroup);
+scene.add(bridgeGroup);
+/* THE GAZEBO, GIVEN SOME LIFE (Dec 3, the owner's word: the
+   bare gazebo read "dull, kind of creepy" — give the GAZEBO
+   more life). This pass dresses the structure that already
+   stands, in the town's own palette and flat treatment, and
+   changes NOTHING structural: no collider is added, moved or
+   removed, the decks, floor, posts and roof are exactly as
+   built above, and the pond's walkable boundary below is
+   untouched — the benches below stand clear of both deck
+   centrelines by placement alone (their nearest corner sits
+   ~0.47 off a centreline), so the crossing walks exactly as
+   it did. Everything hung keeps out of his crossing too: his
+   path runs the diagonals under the cone, so the bunting and
+   baskets hang OUTSIDE the floor's rim (r 2.5–2.6, over the
+   water) and the lanterns ride the posts' OUTER faces.
+   What it gets:
+   · four post lanterns with warm glass (the 0xffc978 family
+     the plaza glow and doorway lamps already use), lit by
+     one PointLight at the centre, with a soft pool of that
+     light lying on the water around the floor — the lantern
+     breathing rides the animate loop's ambient pattern, the
+     same pulse the plaza glow already uses, steady under
+     reduced motion;
+   · a ring of pennant bunting around the roof rim in the
+     flower bed's species colours (rose, daffodil, cornflower,
+     cosmos, calendula), strung on a thin dark ring;
+   · four hanging flower baskets at the rim over the posts,
+     green with the same species colours, swaying a touch;
+   · a low bench in each bay between the posts, facing the
+     middle — a place to sit in, not just a crossing — with
+     cushions in dusty blue (his colour) and the town's
+     cream, and a round two-tone rug at the centre;
+   · a little green vine climbing each post. */
+var gazeboLife = { light:null, lanternMats:[], haloMats:[], poolMat:null, sway:[] };
+(function dressGazebo(){
+  var FLOOR_TOP = 0.33;
+  /* the warm light itself, and its pool on the water */
+  var gzLight = new THREE.PointLight(0xffc978, 1.1, 10);
+  gzLight.position.set(0, 2.3, 0); gazeboGroup.add(gzLight);
+  gazeboLife.light = gzLight;
+  var pool = new THREE.Mesh(new THREE.CircleGeometry(3.1, 32),
+    new THREE.MeshBasicMaterial({ color:0xffc978, transparent:true, opacity:0.12, depthWrite:false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = 0.197; pool.renderOrder = 2;
+  bridgeGroup.add(pool); gazeboLife.poolMat = pool.material;
+  /* shared leaves + flowers, in the flower bed's own colours */
+  var leafMat = new THREE.MeshStandardMaterial({ color:0x5d8a4c, roughness:0.9 });
+  var leafLightMat = new THREE.MeshStandardMaterial({ color:0x749f83, roughness:0.9 });
+  var leafGeo = new THREE.SphereGeometry(0.09, 8, 6); leafGeo.scale(1, 0.6, 1);
+  var flowerGeo = new THREE.SphereGeometry(0.05, 8, 6);
+  var basketFlowerMats = [0xd94f70, 0xef8fb8, 0xf4c53a].map(function(c){
+    return new THREE.MeshStandardMaterial({ color:c, roughness:0.6 });
+  });
+  /* a lantern on each post's outer face: cap, warm glass,
+     base, and the little arm that holds it off the post */
+  var lanternGlassMat = new THREE.MeshStandardMaterial({ color:0xffd9a0, emissive:0xffb85c, emissiveIntensity:1.5, roughness:0.4 });
+  gazeboLife.lanternMats.push(lanternGlassMat);
+  var lanternHaloMat = new THREE.MeshBasicMaterial({ color:0xffc978, transparent:true, opacity:0.16, depthWrite:false });
+  gazeboLife.haloMats.push(lanternHaloMat);
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function(d){
+    var holder = new THREE.Group();
+    holder.rotation.y = Math.atan2(-d[1], d[0]);
+    var arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), bridgeDarkMat);
+    arm.position.set(1.78, 2.14, 0); holder.add(arm);
+    var lg = new THREE.Group(); lg.position.set(1.9, 1.98, 0);
+    var cap = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.09, 4), bridgeDarkMat);
+    cap.position.y = 0.14; cap.rotation.y = Math.PI / 4; lg.add(cap);
+    var glass = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.13), lanternGlassMat);
+    lg.add(glass);
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), lanternHaloMat);
+    lg.add(halo);
+    var lbase = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.15), bridgeDarkMat);
+    lbase.position.y = -0.11; lg.add(lbase);
+    holder.add(lg);
+    gazeboGroup.add(holder);
+  });
+  /* pennant bunting around the roof rim, on a thin dark ring */
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(2.58, 0.014, 6, 48), bridgeDarkMat);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 2.44; gazeboGroup.add(ring);
+  var flagCols = [0xd94f70, 0xf4c53a, 0x4a6fd4, 0xef8fb8, 0xef8c2c];
+  var flagMats = flagCols.map(function(c){
+    return new THREE.MeshStandardMaterial({ color:c, roughness:0.8, side:THREE.DoubleSide });
+  });
+  var flagShape = new THREE.Shape();
+  flagShape.moveTo(-0.1, 0); flagShape.lineTo(0.1, 0); flagShape.lineTo(0, -0.24); flagShape.closePath();
+  var flagGeo = new THREE.ShapeGeometry(flagShape);
+  for (var fi = 0; fi < 16; fi++){
+    var fa = (fi + 0.5) / 16 * Math.PI * 2;
+    var fp = new THREE.Group();
+    fp.position.set(Math.cos(fa) * 2.58, 2.44, Math.sin(fa) * 2.58);
+    fp.rotation.y = Math.PI / 2 - fa;   /* the pennant rides tangent to the ring, the way bunting on a round string hangs */
+    fp.add(new THREE.Mesh(flagGeo, flagMats[fi % flagMats.length]));
+    gazeboGroup.add(fp);
+    gazeboLife.sway.push({ grp:fp, ph:fi * 0.7, amp:0.07 });
+  }
+  /* hanging flower baskets at the rim, over the posts */
+  [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(function(ba, bi){
+    var bp = new THREE.Group();
+    bp.position.set(Math.cos(ba) * 2.5, 2.44, Math.sin(ba) * 2.5);
+    var chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.42, 5), bridgeDarkMat);
+    chain.position.y = -0.21; bp.add(chain);
+    var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.2, 10), bridgeDarkMat);
+    pot.position.y = -0.52; pot.castShadow = true; bp.add(pot);
+    var blob = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), leafMat);
+    blob.scale.y = 0.62; blob.position.y = -0.4; bp.add(blob);
+    for (var bf = 0; bf < 3; bf++){
+      var bang = bf / 3 * Math.PI * 2 + bi * 1.1;
+      var fl = new THREE.Mesh(flowerGeo, basketFlowerMats[bf % basketFlowerMats.length]);
+      fl.position.set(Math.cos(bang) * 0.12, -0.33, Math.sin(bang) * 0.12);
+      bp.add(fl);
+    }
+    gazeboGroup.add(bp);
+    gazeboLife.sway.push({ grp:bp, ph:bi * 1.3, amp:0.045 });
+  });
+  /* a little vine climbing each post */
+  [[1.65, 0], [-1.65, 0], [0, 1.65], [0, -1.65]].forEach(function(p, pi){
+    for (var lv = 0; lv < 3; lv++){
+      var leaf = new THREE.Mesh(leafGeo, lv % 2 ? leafLightMat : leafMat);
+      var sideA = (pi + lv) % 2 ? 1 : -1;
+      leaf.position.set(
+        p[0] + (p[0] !== 0 ? 0.03 : sideA * 0.11),
+        0.75 + lv * 0.55,
+        p[1] + (p[1] !== 0 ? 0.03 : sideA * 0.11));
+      leaf.scale.setScalar(0.85 + (lv % 2) * 0.35);
+      gazeboGroup.add(leaf);
+    }
+  });
+  /* a low bench in each bay, facing the middle, and its
+     cushions — dusty blue (his colour) and the town's cream */
+  var cushionMats = [
+    new THREE.MeshStandardMaterial({ color:0x93aebf, roughness:0.95 }),
+    new THREE.MeshStandardMaterial({ color:0xe8dcc2, roughness:0.95 })
+  ];
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function(d, bi){
+    var bg = new THREE.Group();
+    bg.rotation.y = Math.atan2(-d[1], d[0]);
+    var seat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 1.05), bridgeWoodMat);
+    seat.position.set(1.36, FLOOR_TOP + 0.3, 0); seat.castShadow = true; seat.receiveShadow = true; bg.add(seat);
+    [-0.4, 0.4].forEach(function(lz){
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.07), bridgeDarkMat);
+      leg.position.set(1.36, FLOOR_TOP + 0.15, lz); bg.add(leg);
+    });
+    var back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 1.05), bridgeWoodMat);
+    back.position.set(1.53, FLOOR_TOP + 0.5, 0); back.castShadow = true; bg.add(back);
+    var cushion = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.3), cushionMats[bi % 2]);
+    cushion.position.set(1.36, FLOOR_TOP + 0.37, bi % 2 ? 0.26 : -0.26);
+    cushion.castShadow = true; bg.add(cushion);
+    gazeboGroup.add(bg);
+  });
+  /* the round rug at the centre: cream, with a dusty-blue
+     middle — flat on the floor, walked over like the decks */
+  var rug = new THREE.Mesh(new THREE.CircleGeometry(0.95, 28),
+    new THREE.MeshStandardMaterial({ color:0xe8dcc2, roughness:1 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.y = FLOOR_TOP + 0.008; rug.receiveShadow = true;
+  gazeboGroup.add(rug);
+  var rugMid = new THREE.Mesh(new THREE.CircleGeometry(0.6, 24),
+    new THREE.MeshStandardMaterial({ color:0x93aebf, roughness:1 }));
+  rugMid.rotation.x = -Math.PI / 2; rugMid.position.y = FLOOR_TOP + 0.012; rugMid.receiveShadow = true;
+  gazeboGroup.add(rugMid);
+})();
+/* (the pond's boundary is registered with the collider set
+   below — the colliders array is only initialised there) */
 /* more empty dirt plots out on the grass — flat bare earth,
    walkable, nothing planted, nothing placed, nothing behind them */
 var dirtPlots = [{ x:0, z:0, w:17.2, d:17.2, round:true }];
@@ -1950,7 +2197,61 @@ var pois = [];
 var ART_SPOTS = [];   /* { mat, label } — mat starts as a plain blank-canvas material */
 var ART_PIECES = [];  /* { n, title, where, tick, thumb } — his real pieces that carry a drawing, rebuilt from brainPieces by syncArtPiecesFromRecord; newest last */
 function addCollider(x, z, r){ colliders.push({ x:x, z:z, r:r }); }
-addCollider(0, 0, 7.15);   /* the pond's water (shipping pass phase 2, Dec 2): the disc at the square's centre is not walkable — see the pond block at the plaza. RADIUS CORRECTED (Dec 3, the owner's sighting — "some weird boundary"): the visitor's push-out stops him this radius + 0.55 out, so at 7.7 the invisible wall stood at 8.25 — mid-bank, well short of the water he could see, with the dirt ring beyond it going nowhere. At 7.15 his stop lands at 7.7, exactly the water's edge: the boundary he feels IS the waterline, the whole bank is walkable up to it, and nothing about the disc can pen him — push-out is radial, so every point on the ring has a free way back and around. His own rim stands (8.15 out) stay clear of the disc, as they were */
+/* THE POND'S BOUNDARY (Dec 3, the owner's bridge order — this
+   replaces the single water disc that stood here: r 7.15 at the
+   centre, which stopped the visitor exactly at the waterline
+   (the Dec 3 radius correction) but sealed the pond's middle
+   completely, bridge or no bridge). The water is now held by a
+   GENERATED ring of discs in the same collider set, laid on
+   polar rings over the pond and kept only where three rules
+   all hold:
+   · RIM — a disc's push-out field (its radius + the visitor's
+     0.55) never reaches past the waterline (7.7): the boundary
+     a walker feels off-bridge is still the water's edge, the
+     whole dirt bank stays walkable, and no field pens him —
+     push-out is radial, every stop has a free way back.
+   · DECK — a disc's centre stays at least the deck's half
+     width (1.0) + its radius + his 0.65 clearance away from
+     both diagonal lines, so no field ever touches the bridge
+     decks: both deck strips are walkable edge to edge and
+     their centrelines clear even at his wider clearance.
+   · GAZEBO — a disc's centre stays at least the gazebo floor's
+     radius (2.0) + its radius + 0.65 from the centre, so the
+     gazebo floor stands clear to be stood in.
+   What the rules leave, by construction: the two deck lines
+   cross the whole pond through the middle (the crossing the
+   owner ordered — verified by walking the town's own push-out
+   from each bank corner to the gazebo and out the far side),
+   the water everywhere else still stops a walker at its edge
+   (a flood-fill over the same fields from the bank reaches no
+   deeper than the shallows beside the bridge mouths, ~0.7 in),
+   and a shallow margin laps at the gazebo's own edge between
+   the arms, the way water laps at a real gazebo's floor. His
+   rim stands (8.15 out) stay clear of every field, as they
+   were under the single disc */
+function pondDeckPerp(x, z){ return Math.min(Math.abs(x - z), Math.abs(x + z)) * Math.SQRT1_2; }
+function addPondColliders(){
+  function tryDisc(x, z, r){
+    var rho = Math.hypot(x, z);
+    if (rho + r + 0.55 > 7.7 + 1e-9) return;
+    if (pondDeckPerp(x, z) < 1.0 + r + 0.65 - 1e-9) return;
+    if (rho < 2.0 + r + 0.65 - 1e-9) return;
+    addCollider(x, z, r);
+  }
+  [[3.9, 0.9], [4.35, 1.35], [5.15, 1.35], [5.8, 1.35], [6.25, 0.9], [6.6, 0.55], [6.0, 0.55], [5.4, 0.7]].forEach(function(ring){
+    for (var a = 0; a < 360; a += 5){
+      var t = a * Math.PI / 180;
+      tryDisc(ring[0] * Math.cos(t), ring[0] * Math.sin(t), ring[1]);
+    }
+  });
+}
+addPondColliders();
+/* the gazebo's four posts are solid where they stand (r 0.16 at
+   1.65 out on the axes): their fields reach 0.46 in from the
+   deck lines at the gazebo's mouth, so crossing the gazebo
+   threads between its posts — the centre itself, and every
+   deck centreline through it, stands clear */
+[[1.65, 0], [-1.65, 0], [0, 1.65], [0, -1.65]].forEach(function(p){ addCollider(p[0], p[1], 0.16); });
 /* footprint-matched building collision (Nov 23, the owner's alley +
    corner fix): a building's collision used to be ONE disc at its
    centre. Big enough to cover the corners, the disc bulged metres
@@ -2284,20 +2585,28 @@ function plasterTexture(tint){
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.2, 1); /* bolder pass: was (2, 1.6) — bigger spots per facade */
   t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-/* ---- notice-board flyers: every one different ---- */
+/* ---- notice-board flyers: every one different ----
+   WORDLESS (the owner, Dec 4): the board's flyers carry no
+   words at all — place names are Xero's to give, and events
+   this page invents are not real notices. Each flyer is plain
+   coloured paper with its small icon drawing, nothing else:
+   no headline, no sub-line, no stamp. The head/sub fields stay
+   in the set, empty, so the texture painter below keeps one
+   shape for every flyer; it draws the band and lettering only
+   when a head is actually present */
 var FLYERS = [
-  { paper:'#fff3c4', accent:'#c25e2e', head:'LIVE MUSIC',  sub:'FRI · 8 PM',      kind:'note' },
-  { paper:'#dff0e2', accent:'#3d7a52', head:'LOST HAT',    sub:'GREEN · REWARD',  kind:'hat' },
-  { paper:'#ffe3ec', accent:'#b84a78', head:'PICNIC DAY',  sub:'SAT · PLAZA',     kind:'star' },
-  { paper:'#eef3ff', accent:'#44548f', head:'BOOK CLUB',   sub:'WEDS · 6 PM',     kind:'book' },
-  { paper:'#fff6d8', accent:'#8a6a2a', head:'TEA MORNING', sub:'SUN · 10 AM',     kind:'cup' },
-  { paper:'#e6ffd9', accent:'#4a8a4f', head:'SEED SWAP',   sub:'BRING A PACKET',  kind:'flower' },
-  { paper:'#ffeeda', accent:'#b35c1e', head:'PIE SOCIAL',  sub:'SUN · 3 PM',      kind:'star' },
-  { paper:'#f3e8ff', accent:'#7a4fa3', head:'POETRY EVE',  sub:'THURS · 7 PM',    kind:'note' },
-  { paper:'#e2f4f1', accent:'#1f7a72', head:'LOST KEYS',   sub:'BRASS · TAG 9',   kind:'hat' },
-  { paper:'#fdf3e3', accent:'#96692f', head:'OPEN HOUSE',  sub:'No. 4 ELM ROW',   kind:'house' },
-  { paper:'#ffe4e1', accent:'#b8402f', head:'HAT PARADE',  sub:'PLAZA · NOON',    kind:'hat' },
-  { paper:'#eef7dc', accent:'#6d8f2a', head:'MORNING YOGA',sub:'PLAZA · 7 AM',    kind:'flower' }
+  { paper:'#fff3c4', accent:'#c25e2e', head:'', sub:'', kind:'note' },
+  { paper:'#dff0e2', accent:'#3d7a52', head:'', sub:'', kind:'hat' },
+  { paper:'#ffe3ec', accent:'#b84a78', head:'', sub:'', kind:'star' },
+  { paper:'#eef3ff', accent:'#44548f', head:'', sub:'', kind:'book' },
+  { paper:'#fff6d8', accent:'#8a6a2a', head:'', sub:'', kind:'cup' },
+  { paper:'#e6ffd9', accent:'#4a8a4f', head:'', sub:'', kind:'flower' },
+  { paper:'#ffeeda', accent:'#b35c1e', head:'', sub:'', kind:'star' },
+  { paper:'#f3e8ff', accent:'#7a4fa3', head:'', sub:'', kind:'note' },
+  { paper:'#e2f4f1', accent:'#1f7a72', head:'', sub:'', kind:'hat' },
+  { paper:'#fdf3e3', accent:'#96692f', head:'', sub:'', kind:'house' },
+  { paper:'#ffe4e1', accent:'#b8402f', head:'', sub:'', kind:'hat' },
+  { paper:'#eef7dc', accent:'#6d8f2a', head:'', sub:'', kind:'flower' }
 ];
 function flyerTexture(f, variant){
   var c = document.createElement('canvas'); c.width = 256; c.height = 340;
@@ -2306,13 +2615,16 @@ function flyerTexture(f, variant){
   g.strokeStyle = 'rgba(60,40,20,0.25)'; g.lineWidth = 3; g.strokeRect(5,5,246,330);
   g.fillStyle = 'rgba(255,255,235,0.8)'; g.fillRect(78,0,100,24);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = f.accent; g.fillRect(14,36,228,58);
-  g.fillStyle = '#ffffff'; g.font = '900 27px "Arial Black","Trebuchet MS",sans-serif';
-  var words = f.head.split(' ');
-  if (words.length > 1 && f.head.length > 9){ g.fillText(words[0], 128, 52); g.fillText(words.slice(1).join(' '), 128, 80); }
-  else g.fillText(f.head, 128, 65);
+  var hasHead = !!(f.head && f.head.length);
+  if (hasHead){
+    g.fillStyle = f.accent; g.fillRect(14,36,228,58);
+    g.fillStyle = '#ffffff'; g.font = '900 27px "Arial Black","Trebuchet MS",sans-serif';
+    var words = f.head.split(' ');
+    if (words.length > 1 && f.head.length > 9){ g.fillText(words[0], 128, 52); g.fillText(words.slice(1).join(' '), 128, 80); }
+    else g.fillText(f.head, 128, 65);
+  }
   g.fillStyle = f.accent;
-  g.save(); g.translate(128, 168); g.scale(1.15, 1.15);
+  g.save(); g.translate(128, hasHead ? 168 : 150); g.scale(1.15, 1.15);
   if (f.kind === 'note'){ g.beginPath(); g.arc(-14,20,13,0,Math.PI*2); g.fill(); g.fillRect(-2,-34,5,54); g.fillRect(-2,-34,34,9); }
   else if (f.kind === 'hat'){ g.beginPath(); g.ellipse(0,18,52,10,0,0,Math.PI*2); g.fill(); g.beginPath(); g.arc(0,12,30,Math.PI,0); g.fill(); }
   else if (f.kind === 'cup'){ g.strokeStyle = f.accent; g.lineWidth = 7; g.strokeRect(-28,-20,48,38); g.beginPath(); g.arc(28,0,11,-1.2,1.2); g.stroke(); }
@@ -2321,12 +2633,18 @@ function flyerTexture(f, variant){
   else if (f.kind === 'house'){ g.beginPath(); g.moveTo(-36,2); g.lineTo(0,-32); g.lineTo(36,2); g.lineTo(27,2); g.lineTo(27,32); g.lineTo(-27,32); g.lineTo(-27,2); g.closePath(); g.fill(); }
   else { g.beginPath(); for (var i=0;i<10;i++){ var a=-Math.PI/2+i*Math.PI/5, r=i%2?14:34; g[i?'lineTo':'moveTo'](Math.cos(a)*r, Math.sin(a)*r); } g.closePath(); g.fill(); }
   g.restore();
-  g.strokeStyle = 'rgba(30,25,45,0.65)'; g.lineWidth = 4; g.lineCap = 'round';
-  [150, 112, 78].forEach(function(w, idx){
-    g.beginPath(); g.moveTo(128 - w/2, 232 + idx * 22); g.lineTo(128 + w/2, 230 + idx * 22); g.stroke();
-  });
-  g.fillStyle = f.accent; g.font = 'bold 22px "Trebuchet MS",sans-serif'; g.fillText(f.sub, 128, 312);
-  if (variant % 2){ g.save(); g.translate(226, 30); g.rotate(0.5); g.fillStyle = f.accent; g.font = 'bold 17px "Trebuchet MS",sans-serif'; g.fillText('NEW!', 0, 0); g.restore(); }
+  /* the ruled "writing" lines and the sub-line belong to the
+     lettered flyer only: a wordless flyer is paper + icon, with
+     no empty band or missing-text marks left looking broken */
+  if (hasHead){
+    g.strokeStyle = 'rgba(30,25,45,0.65)'; g.lineWidth = 4; g.lineCap = 'round';
+    [150, 112, 78].forEach(function(w, idx){
+      g.beginPath(); g.moveTo(128 - w/2, 232 + idx * 22); g.lineTo(128 + w/2, 230 + idx * 22); g.stroke();
+    });
+  }
+  if (f.sub && f.sub.length){
+    g.fillStyle = f.accent; g.font = 'bold 22px "Trebuchet MS",sans-serif'; g.fillText(f.sub, 128, 312);
+  }
   var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 var flyerMats = FLYERS.map(function(f, i){ return new THREE.MeshStandardMaterial({ map:flyerTexture(f, i), roughness:0.9 }); });
@@ -6048,11 +6366,13 @@ function startTreeMeshLoad(){
        after the download, so v110's hide-around-the-load-call was
        restored before it was ever read; cibHideBegin/cibHideEnd
        (above) hold the hide until this load settles. The GLB URL
-       carries ?v=111 so no stale cached copy can mask the fix. */
+       carries ?v=113 so no stale cached copy can mask the fix
+       (v113: the Meshopt-compressed re-encode of the same model,
+       Dec 4 — see townGlbLoader). */
     cibHideBegin();
     glbTrackStart();
     try {
-      new THREE.GLTFLoader().load(assetUrl('assets/tree-v1-town.glb?v=111'), function(gltf){
+      townGlbLoader().load(assetUrl('assets/tree-v1-town.glb?v=113'), function(gltf){
       recordLoaderKind(gltf.scene, 'loaderKindTrees');
       cibHideEnd();
       glbTrackSettle();
@@ -6182,17 +6502,25 @@ function loadInstrumentDisplay(def){
     }, glbTrackProgressFor(def.key), function(instErr){ cibHideEnd(); glbTrackSettle(); instrumentLoadFail(def); });
   } catch (instSyncErr) { cibHideEnd(); instrumentLoadFail(def); }
 }
-/* PERF (bug-hunt #17, Nov 29): the six display instruments are
-   ~14.8 MB of the town's ~28 MB first load, and the first view
-   does not need them — the built stand-ins already hold every
-   spot in the Music Shop, exactly as they do when a load fails.
-   So their loads no longer start with the page: they start once
-   the town has painted its first frame (the essential geometry,
-   the trees and Xero go first), with a 5 s hard fallback so they
-   always arrive even if painting stalls. Only the TIMING moves —
-   every load still runs the identical v111 settle-scoped
-   createImageBitmap hide, the same canvas texture fix, the same
-   fail-soft swap; what the finished town contains is unchanged. */
+/* LAZY INSTRUMENTS (Dec 4, the owner's loading fix — this
+   supersedes the Nov 29 bug-hunt #17 deferral and the Dec 2
+   body-first gate): the six display instruments are ~14.5 MB
+   of GLB, and nothing in the town's first view needs them, so
+   they are not fetched at town build at all — not even on a
+   timer. They load the first time the Music Shop is actually
+   entered or focused: Xero inside it (insidePlace === 'music',
+   the shared position truth), the visitor inside it
+   (playerInside), or the visitor standing at its doorstep
+   looking in (within a few metres of the music place's
+   anchor). Until then the built stand-in pieces hold every
+   spot in the shop, exactly as the fail-soft design intends —
+   a visit that never goes near the shop never pays the
+   14.5 MB. When the loads do run they are the identical loads
+   as before: the same settle-scoped createImageBitmap hide,
+   the same canvas texture fix (the __XERO_TEXFIX__ probe
+   still records the loader each model actually got), the
+   same fail-soft swap; what the finished shop contains is
+   unchanged. */
 var instrumentLoadsStarted = false;
 function startInstrumentLoads(){
   if (instrumentLoadsStarted) return;
@@ -6204,19 +6532,21 @@ function startInstrumentLoads(){
       window.__XERO_TEXFIX__.loaderKindInstruments[INSTRUMENT_DISPLAY[idj].key] = 'unavailable';
   }
 }
-var instrumentDeferTimer = setInterval(function(){
-  /* PHONE DEFECTS (Dec 2): same body-first gate as the trees —
-     the six instrument GLBs (~13 MB) wait until his body has
-     settled; the 20 s fallback still guarantees they arrive. */
-  if (window.__XERO_RENDER__ && window.__XERO_RENDER__.rendered > 0 && (!meshBody || window.__XERO_BODY__.meshReady || window.__XERO_BODY__.meshError)){
-    clearInterval(instrumentDeferTimer);
+var MUSIC_SHOP_DOORSTEP = { x:19.1, z:3 };   /* the music place's own anchor (PLACES): his doorstep, and where a visitor stands to look in */
+var instrumentFocusTimer = setInterval(function(){
+  var focused = false;
+  try {
+    if (typeof insidePlace !== 'undefined' && insidePlace === 'music') focused = true;
+    else if (typeof playerInside !== 'undefined' && playerInside && playerInside.id === 'music') focused = true;
+    else if (typeof player !== 'undefined' && player && typeof player.x === 'number' && typeof player.z === 'number'
+      && Math.hypot(player.x - MUSIC_SHOP_DOORSTEP.x, player.z - MUSIC_SHOP_DOORSTEP.z) < 5.5) focused = true;
+  } catch (focusErr) {}
+  if (focused){
+    clearInterval(instrumentFocusTimer);
+    instrumentFocusTimer = null;
     startInstrumentLoads();
   }
-}, 200);
-setTimeout(function(){
-  if (instrumentDeferTimer){ clearInterval(instrumentDeferTimer); instrumentDeferTimer = null; }
-  startInstrumentLoads();
-}, 20000);
+}, 400);
 
 /* bushes, flower patches, rocks, grass tufts scattered on the grass */
 var bushMat = new THREE.MeshStandardMaterial({ color:0x5c8f6a, roughness:1 });
@@ -6823,12 +7153,14 @@ if (meshBody && THREE.GLTFLoader){
      it before the read, so the hide never engaged). GLTFLoader
      uses its HTMLImageElement TextureLoader fallback instead of
      the ImageBitmap decode path that corrupted the colours on
-     the owner's desktop webview. The GLB URL carries ?v=111 so no
-     stale cached copy can mask the fix. */
+     the owner's desktop webview. The GLB URL carries ?v=113 so no
+     stale cached copy can mask the fix. (v113: the
+     Meshopt-compressed re-encode of the same model, Dec 4 —
+     see townGlbLoader.) */
   cibHideBegin();
   glbTrackStart();
   try {
-    new THREE.GLTFLoader().load(assetUrl('assets/xero-v3-town.glb?v=111'), function(gltf){
+    townGlbLoader().load(assetUrl('assets/xero-v3-town.glb?v=113'), function(gltf){
     recordLoaderKind(gltf.scene, 'loaderKindBody');
     cibHideEnd();
     glbTrackSettle();
@@ -7008,7 +7340,7 @@ var mind = {
   queue: [],              /* always empty on this page — nothing here builds follow-through steps; only the brain starts something new (see advanceQueue) */
   carryOns: 0,            /* how many times this visit has already been extended */
   statusText: null, statusWhy: '',   /* panel text for the gaps between trips (e.g. after a give-up) */
-  blueboxNotes: [],        /* the town window's MIRROR of his real bluebox inbox — not an inbox of its own. The real one is the the-brain artifact's notes store: the bluebox panel delivers every note there through the brain's own leaveNote action, and loads this array FROM that store's notes list (see the bluebox panel code, below) — each entry carrying the brain's note id and its real read state — so the list below and his in-town reading (readBlueBoxNote, below) can render it. A note that did not reach the brain is never kept here. He reads them himself, one at a time, at his own decision points. A note is something he finds, never an instruction: reading one changes nothing about the choice that follows it */
+  blueboxNotes: [],        /* the town window's MIRROR of his real bluebox inbox — not an inbox of its own. The real one is his inbox on the Pi (shrine_notes); the published feed's state.json exports it as shrineNotes, and this array is loaded FROM that export (see applyShrineNotes, below) — each entry carrying its real read state and his reply when he has made one — so the panel list and his in-town reading (readBlueBoxNote, below) can render it. Notes are SENT by the GitHub-issue handoff at the panel (see the send handler below), never by a post to a store. He reads them himself, one at a time, at his own decision points. A note is something he finds, never an instruction: reading one changes nothing about the choice that follows it */
   lastDiary: {},
   lastWhyText: '', lastDecisionText: '', lastArriveText: ''   /* varied phrasing: never the same sentence twice running */
 };
@@ -7037,7 +7369,7 @@ var rnLately = document.getElementById('rn-lately');
 var BUILDING_PLACE = { music:1, arcade:1, flowershop:1,
   home:1, studio:1, library:1, workshed:1 };
 function placeDisplayName(p){
-  if (p.name === 'His Apartment') return 'his apartment';
+  if (p.name === 'His Apartment') return 'his house';
   var nm = p.name;
   if (nm.indexOf('His ') === 0) nm = 'his ' + nm.slice(4);
   return nm;
@@ -7124,10 +7456,10 @@ function updateLivePanel(){
   if (!brainPositionReady){
     rnAction.textContent = 'One moment — setting up his street…';
     rnWhy.textContent = 'Loading where he really is, from his brain. The town won\'t place him until it knows.';
-    document.getElementById('feel-mood').textContent = '–';
-    document.getElementById('feel-wonder').textContent = '–';
     document.getElementById('feel-energy').textContent = '–';
-    document.getElementById('feel-sleep').textContent = '–';
+    document.getElementById('feel-joy').textContent = '–';
+    document.getElementById('feel-wonder').textContent = '–';
+    document.getElementById('feel-mood').textContent = '–';
     rnLately.textContent = ''; rnLately.style.display = 'none';
     syncTickerTitles();
     return;
@@ -7201,19 +7533,17 @@ function updateLivePanel(){
      the prose phrases ("a little", "full up", "a bit empty") are
      gone from this readout (the owner, Nov 16): label, number, same
      alignment on every row. The values themselves are untouched */
-  document.getElementById('feel-mood').textContent = Math.round(mind.mood);
-  document.getElementById('feel-wonder').textContent = Math.round(mind.wonder);
-  document.getElementById('feel-energy').textContent = Math.round(mind.energy);
-  /* Sleep here is not a number — it is his actual state as the
-     brain last reported it (now.asleep on a read): Asleep,
-     Awake, or – before the first brain read has said. (There is
-     NO fullness dial: neither the brain nor the board carries
-     any fullness feeling, so the dial that once stood here —
-     showing a hardcoded page default in board mode — was
-     removed Nov 27, town fix batch: a number with no record
-     behind it is fabrication) */
-  document.getElementById('feel-sleep').textContent =
-    (brainSleepState === null) ? '–' : (brainSleepState ? 'Asleep' : 'Awake');
+  /* the dial rail's settled mapping (the owner, Dec 4): Pep is
+     his energy, Glow his joy, Curiosity his wonder, Rest his
+     mood — the feed's four raw keys, one dial each, in that
+     order. There is no Sleep dial any more: whether he is
+     asleep or awake is carried by the doing line above ("Asleep
+     in his house" says it plainly). A feeling a read has not
+     carried shows '–', like every dial before its first read */
+  document.getElementById('feel-energy').textContent = (typeof mind.energy === 'number' && isFinite(mind.energy)) ? Math.round(mind.energy) : '–';
+  document.getElementById('feel-joy').textContent = (typeof mind.joy === 'number' && isFinite(mind.joy)) ? Math.round(mind.joy) : '–';
+  document.getElementById('feel-wonder').textContent = (typeof mind.wonder === 'number' && isFinite(mind.wonder)) ? Math.round(mind.wonder) : '–';
+  document.getElementById('feel-mood').textContent = (typeof mind.mood === 'number' && isFinite(mind.mood)) ? Math.round(mind.mood) : '–';
   /* no tendency line on this card — see the rule above */
   rnLately.textContent = '';
   rnLately.style.display = 'none';
@@ -7251,13 +7581,6 @@ function updateFeedCount(){
   var n = feedEl.querySelectorAll('.brain-tick').length;
   feedCountEl.textContent = n ? n + (n === 1 ? ' beat' : ' beats')
     + ((typeof brainFeedTick === 'number') ? ' · up to Beat #' + brainFeedTick : '') : '';
-  /* the running build, as a tiny muted suffix beside the
-     count (Nov 27 beats-sync-2): any screenshot of the strip
-     self-identifies which build produced it, so a cached
-     older page is distinguishable from this one at a glance */
-  var stampEl = document.getElementById('feed-build-stamp');
-  if (stampEl && typeof TOWN_BUILD_STAMP === 'string' && !stampEl.textContent)
-    stampEl.textContent = '· build ' + TOWN_BUILD_STAMP;
   /* the strip's rows just changed — the history-sync line in
      the header re-judges itself against them (it shows only
      while the board's provisional rows are up and his full
@@ -7744,14 +8067,14 @@ function applyBrainPositionObject(data, lastAction, latestText){
     for (var pi = 0; pi < place.acts.length; pi++) if (place.acts[pi].key === wantKey) act = place.acts[pi];
     if (!act) act = place.acts[0];
     if (action === 'sleep' && place.id === 'home')
-      act = { key:'rest', doing:'Asleep in his apartment', feel: act.feel || {} };
+      act = { key:'rest', doing:'Asleep in his house', feel: act.feel || {} };
     if (action === 'rest' && place.id === 'home' && isCouchBeat(action, brainNowTick))
       /* SHIPPING PASS (Dec 2): a couch-session beat — the figure
          goes to the couch spot (apartmentFigureSpot's 'couch'
          key) and the zone classifier reads 'living', so the
          living lamp can light from a live beat at last. Every
          other rest beat keeps the bed mapping untouched */
-      act = { key:'couch', doing:'On the couch in his apartment', feel: act.feel || {} };
+      act = { key:'couch', doing:'On the couch in his house', feel: act.feel || {} };
     if (action === 'computer' && place.id === 'home')
       act = { key:'computer', doing:'At his computer at home', feel:{} };
     if (action === 'computer' && COMPUTER_PLACES[place.id])
@@ -7913,7 +8236,7 @@ function applyBrainNow(data){
     if (lastAction === 'sleep' && place.id === 'home'){
       /* asleep is not "resting": the card must say asleep, in
          his apartment — the Nov 18 acceptance case */
-      act = { key:'rest', doing:'Asleep in his apartment', feel: act.feel || {} };
+      act = { key:'rest', doing:'Asleep in his house', feel: act.feel || {} };
     }
     if (lastAction === 'computer' && place.id === 'home'){
       /* at his computer is not "resting" either: home has no
@@ -8516,6 +8839,37 @@ var boardHistoryFailStreak = 0;
 var boardHistoryAttemptFloor = 0;   /* epoch ms before which a new unlanded board attempt will not start */
 function fetchBoardJsonViaGitHub(repoPath){
   return new Promise(function(resolve, reject){
+    /* FEED-FIRST (Dec 3, pc-gate fix): this channel and the
+       board feed's own GitHub channel (fetchVisitorFeedViaGitHub)
+       draw on the SAME ~60/hour/IP unauthenticated quota, and
+       one history assembly spends ~21 calls against it (index
+       + every page) while the feed — the only read that can
+       PLACE him on a window whose brain never answers — spends
+       exactly one. The history loader also kicks off first
+       (350 ms after the main script runs; the feed's first
+       attempt waits for the brain read to fail or its 9 s
+       display watchdog), so on the desktop app's CSP-walled
+       serving, where fetch is refused and this channel is the
+       only road either loader has, a boot could drain the
+       hour's quota on history before the feed ever got its
+       single call in — and with the quota gone, GitHub's 403
+       arrives UNWRAPPED (no callback), so no channel could
+       even read the limit it had hit and the gate sat on
+       "Setting up his street" for the rest of the hour while
+       the phone — whose fetch is not walled — loaded fine.
+       Until the feed has landed once (or his brain has, or
+       the feed has had its first three attempts, so a feed
+       that can never land cannot starve the strip forever),
+       this channel defers: the attempt fails on its fetch
+       channels alone and the ordinary pacing governs the
+       next try. A deferred rejection is an ordinary miss to
+       every caller of this channel */
+    if (!visitorFeed && !ownerBrainLanded && boardFeedGhAttempts < 3){
+      var deferErr = new Error('board history GitHub channel deferred — the board feed spends the shared quota first');
+      deferErr.ghDeferred = true;
+      reject(deferErr);
+      return;
+    }
     var cbName = '__xeroBoardHistGh' + (++boardHistoryJsonpSeq).toString(36)
       + Math.floor(Math.random() * 1e9).toString(36);
     var script = null;
@@ -11516,25 +11870,21 @@ function syncPanelBand(){
 }
 syncPanelBand();
 /* ---- his bluebox panel: the tab slides it in from the right
-   edge, Pino-style. The "Leave him a note" box delivers into
-   his REAL inbox: the the-brain artifact's notes store — the
-   one its own leaveNote action writes and its ticks drain.
-   The call below speaks the platform's action protocol to the
-   brain artifact's actions endpoint, a sibling of this page
-   under the same /spaces/v2/ gateway, in the same POST shape
-   the brain's own panel uses ({ action, args, actionCallId }),
-   with the host auth-refresh handshake retried exactly the way
-   the space SDK retries it. mind.blueboxNotes is only the
-   mirror this panel renders from — loaded from the brain's
-   own notes list each time the panel opens (see
-   syncBlueBoxFromBrain, below), each entry carrying the
-   brain's note id and its real read state — and a note is
-   added to it ONLY after the brain has accepted the note.
-   If delivery fails, nothing is kept here and the status
-   line says so plainly: the brain's inbox is the single
-   source of truth, and there is no town-side store. Nothing
-   here steers him: a note is a thing he finds at his own
-   decision points, never a direction ---- */
+   edge, Pino-style. The note list renders from ONE source: the
+   published feed's shrineNotes — the export of his real inbox
+   (the Pi's shrine_notes) that state.json carries — applied
+   by applyShrineNotes on every feed arrival, in board mode
+   and in the owner view alike (see below). mind.blueboxNotes
+   is only the mirror this panel renders from. Leaving a note
+   no longer posts to the the-brain artifact's notes store:
+   that route cannot exist on the public site (GitHub Pages
+   answers 405), and in the app it landed in a frozen store
+   Xero never reads — his real inbox never received a note
+   sent that way. The send button instead hands the note to
+   GitHub as a pre-filled issue on his state repo, and his
+   inbox picks it up from there (see the send handler below).
+   Nothing here steers him: a note is a thing he finds at his
+   own decision points, never a direction ---- */
 var blueboxPanel = document.getElementById('bluebox');
 var blueboxTab = document.getElementById('bluebox-tab');
 var blueboxInput = document.getElementById('bluebox-input');
@@ -12042,7 +12392,7 @@ function callBrainRead(action, args){
    all: concurrent callers share the in-flight promise, and a
    read that landed within the last few seconds is reused.
    The read itself goes through the race above (callBrainRead),
-   never the serial walk. Writes (leaveNote, recordPianoTake)
+   never the serial walk. Writes (recordPianoTake)
    never go through here */
 var brainStateCache = { at:0, data:null, promise:null, since:0 };
 /* how long a brain read may stay unsettled before the page
@@ -12144,6 +12494,7 @@ var gateRetryTimer = setInterval(function(){
     gateEl.textContent = 'One moment — setting up his street…';
     gateStuckSince = Date.now();
     try { invalidateBrainStateCache(); } catch (e) {}
+    try { clearBoardGhPark(); } catch (e) {}   /* a person's tap earns one real attempt even against a parked (suspected rate-limited) GitHub channel */
     try { brainSyncCycle(true); } catch (e) {}
     visitorFeedLastFetchAt = 0;
     try { maybeStartVisitorFeed(); } catch (e) {}
@@ -12427,6 +12778,7 @@ function tryVisitorUnlock(){
            and a fresh brain cycle */
         visitorFeedLastFetchAt = 0;
         visitorFeedRetryCount = 0;
+        try { clearBoardGhPark(); } catch (e) {}   /* the unlock's poke gets the same one-real-attempt rule as the gate tap */
         try { fetchVisitorFeed(); } catch (e) {}
         try { brainSyncCycle(true); } catch (e) {}
       }
@@ -12552,27 +12904,107 @@ var visitorJsonpSeq = 0;
    this. (The allorigins view it replaced as the dependable
    script channel was itself removed Dec 2 — see the removal
    note above) */
-function fetchVisitorFeedViaGitHub(){
+/* SHARED-QUOTA STATE for the feed's GitHub channel (Dec 3,
+   pc-gate fix): boardFeedGhAttempts counts this channel's
+   attempts (the history channel's feed-first gate above reads
+   it); boardFeedGhSilentFails counts CONSECUTIVE attempts that
+   died without the callback ever firing — the signature of
+   GitHub's rate-limit answer, which is served UNWRAPPED (a
+   plain JSON error body, verified live), so as a script it
+   can only fail to parse or time out and the status never
+   reaches any callback. Either evidence — a wrapped 403/429
+   read off meta.status, or repeated silent deaths — parks
+   the SHARED cooldown (boardHistoryGhCooldownUntil, the same
+   one the history channel parks) so both channels stop
+   spending a drained quota and leave it alone to refill */
+var boardFeedGhAttempts = 0;
+var boardFeedGhSilentFails = 0;
+var boardFeedParkRetryTimer = null;
+function parkBoardGhChannel(ms){
+  var until = Date.now() + ms;
+  if (until > boardHistoryGhCooldownUntil) boardHistoryGhCooldownUntil = until;
+}
+function boardGhChannelParked(){
+  return !!(boardHistoryGhCooldownUntil && Date.now() < boardHistoryGhCooldownUntil);
+}
+/* an explicit human poke — the stuck-gate tap, a successful
+   unlock's retry — earns ONE real attempt: the park is a
+   guess about a quota, and a person tapping "try again" is
+   worth spending a single call to test it */
+function clearBoardGhPark(){
+  boardHistoryGhCooldownUntil = 0;
+  boardFeedGhSilentFails = 0;
+  if (boardFeedParkRetryTimer){ clearTimeout(boardFeedParkRetryTimer); boardFeedParkRetryTimer = null; }
+}
+/* while the channel is parked, one retry is scheduled for
+   the moment the park lifts, so a window left open on the
+   gate recovers on its own when the quota refills instead
+   of only ever re-testing on the 240 s poll's phase */
+function scheduleBoardFeedParkRetry(){
+  if (visitorFeed || boardFeedParkRetryTimer) return;
+  if (!boardGhChannelParked()) return;
+  var wait = boardHistoryGhCooldownUntil - Date.now() + 5000;
+  boardFeedParkRetryTimer = setTimeout(function(){
+    boardFeedParkRetryTimer = null;
+    if (!visitorFeed && !visitorFeedFetchInFlight) fetchVisitorFeed();
+  }, wait);
+}
+function fetchVisitorFeedViaGitHub(repoPath){
+  /* generalized to a repo path (Dec 4, split-board loader):
+     the feed itself reads 'state.json' exactly as before;
+     the split board's page files read through this same
+     channel under their own paths, sharing its attempts
+     counter and rate-limit parking above */
+  if (typeof repoPath !== 'string' || !repoPath) repoPath = 'state.json';
   return new Promise(function(resolve, reject){
+    boardFeedGhAttempts++;
     var cbName = '__xeroBoardGh' + (++visitorJsonpSeq).toString(36)
       + Math.floor(Math.random() * 1e9).toString(36);
     var script = null;
     var done = false;
+    var cbFired = false;
     var timer = setTimeout(function(){ finish(new Error('board GitHub channel timed out')); }, 20000);
     function finish(err, feed){
       if (done) return; done = true;
       clearTimeout(timer);
       try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
       if (script && script.parentNode) script.parentNode.removeChild(script);
-      if (err) reject(err); else resolve(feed);
+      if (err){
+        if (!cbFired){
+          /* the attempt died silently — no envelope ever
+             arrived. One silent death can be an ordinary
+             network miss and only costs the normal retry;
+             two in a row is the rate limit's signature (its
+             answer cannot call back), so the channel parks:
+             5 minutes, then 15, and stays parked until a
+             success or an explicit poke clears it */
+          boardFeedGhSilentFails++;
+          if (boardFeedGhSilentFails === 2) parkBoardGhChannel(300000);
+          else if (boardFeedGhSilentFails > 2) parkBoardGhChannel(BOARD_HISTORY_GH_COOLDOWN_MS);
+        }
+        reject(err);
+      } else {
+        boardFeedGhSilentFails = 0;
+        resolve(feed);
+      }
     }
     window[cbName] = function(envelope){
+      cbFired = true;
       try {
         if (!envelope || typeof envelope !== 'object' || !envelope.data
             || typeof envelope.data.content !== 'string'){
           finish(new Error('board GitHub channel answered empty')); return;
         }
         if (envelope.meta && typeof envelope.meta.status === 'number' && envelope.meta.status !== 200){
+          /* a wrapped 403/429 is GitHub stating the rate
+             limit outright: park the shared channel exactly
+             as the history channel does on the same answer,
+             so neither loader keeps spending the drained
+             quota (the history channel's park used to be the
+             only one, and this channel — the feed's last
+             road — never set it) */
+          if (envelope.meta.status === 403 || envelope.meta.status === 429)
+            parkBoardGhChannel(BOARD_HISTORY_GH_COOLDOWN_MS);
           finish(new Error('board GitHub channel answered ' + envelope.meta.status)); return;
         }
         var bin = atob(envelope.data.content.replace(/\s+/g, ''));
@@ -12592,129 +13024,116 @@ function fetchVisitorFeedViaGitHub(){
     script = document.createElement('script');
     script.async = true;
     script.onerror = function(){ finish(new Error('board GitHub channel failed to load')); };
-    script.src = 'https://api.github.com/repos/kittyxero/xero-state/contents/state.json'
-      + '?callback=' + cbName;
+    script.src = 'https://api.github.com/repos/kittyxero/xero-state/contents/'
+      + repoPath + '?callback=' + cbName;
     document.head.appendChild(script);
   });
 }
-/* split-board page channels (Dec 4, 2026): the published board
-   outgrew the GitHub contents API's 1,000,000-byte per-file limit
-   (state.json crossed it Dec 4), and that API is the only road
-   into CSP-walled servings like the PC app window. state.json is
-   now a small core naming page files under board/ for the three
-   large arrays (pianoTakes, instrumentTakes, mixes); each page is
-   fetched through the same two channels as the board itself —
-   direct fetch first, the GitHub contents-API script channel on
-   failure — and resolveBoardPages reassembles the identical feed
-   object before anything downstream sees it. A page set whose
-   counts do not add up to the core's counts never assembles: the
-   arrival is treated as a failed fetch and retried, so a
-   half-published generation can never land */
-function fetchRepoFileLive(repoPath){
+/* ================================================================
+   SPLIT BOARD PAGES (Dec 4, feedFormat 2): the published board
+   outgrew the GitHub contents API's 1,000,000-byte limit, so the
+   publisher now splits it — state.json is a small core carrying
+   every field EXCEPT the pianoTakes / instrumentTakes / mixes
+   arrays, plus feedFormat: 2 and a boardPages manifest naming
+   page files in the same repo; each page file is
+   { v, key, page, pages, count, total, entries }. The loader
+   below resolves a format-2 core back into the exact feed
+   object the arrival path has always applied, BEFORE anything
+   is applied — the early-prefetch adoption, the direct fetch,
+   the GitHub channel and the late applyBoardMusic-only path
+   all pass through it. A feed with no manifest (the old
+   single-file shape) passes through completely unchanged.
+   Any page fetch or validation failure rejects the WHOLE
+   arrival, which the caller treats exactly like a failed
+   board fetch (the ordinary retry path) — a partial or
+   count-mismatched board is never applied. */
+function fetchBoardPageLive(repoPath){
   var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 12000) : null;
   var opts = { cache:'no-store' };
   if (ctrl) opts.signal = ctrl.signal;
   return fetch('https://raw.githubusercontent.com/kittyxero/xero-state/main/' + repoPath, opts).then(function(res){
-    if (!res.ok) throw new Error('repo file answered ' + res.status);
-    return res.json();
-  }).then(function(obj){
     if (timer) clearTimeout(timer);
-    return obj;
+    if (!res.ok) throw new Error('board page answered ' + res.status);
+    return res.json();
+  }).then(function(data){
+    if (!data || typeof data !== 'object') throw new Error('board page carried no data');
+    return data;
   }, function(err){
     if (timer) clearTimeout(timer);
     throw err;
   });
 }
-function fetchRepoFileViaGitHub(repoPath){
-  return new Promise(function(resolve, reject){
-    var cbName = '__xeroPageGh' + (++visitorJsonpSeq).toString(36)
-      + Math.floor(Math.random() * 1e9).toString(36);
-    var script = null;
-    var done = false;
-    var timer = setTimeout(function(){ finish(new Error('page GitHub channel timed out')); }, 20000);
-    function finish(err, obj){
-      if (done) return; done = true;
-      clearTimeout(timer);
-      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-      if (script && script.parentNode) script.parentNode.removeChild(script);
-      if (err) reject(err); else resolve(obj);
+function fetchBoardRepoJson(repoPath){
+  /* one repo file through the board feed's two channels, in
+     the feed's own order: direct fetch first, the GitHub
+     contents-API JSONP channel on failure — and while that
+     channel is parked on its rate-limit cooldown it is not
+     spent at all, exactly as the feed's own fallback rules */
+  return fetchBoardPageLive(repoPath).then(function(data){
+    return data;
+  }, function(err){
+    if (boardGhChannelParked()) throw err;
+    return fetchVisitorFeedViaGitHub(repoPath);
+  });
+}
+function boardCountValue(v){
+  if (typeof v === 'number' && isFinite(v)) return v;
+  if (typeof v === 'string' && v.trim() !== ''){ var n = Number(v); if (isFinite(n)) return n; }
+  return null;
+}
+var BOARD_PAGE_KEYS = [
+  { key:'pianoTakes', countField:'pianoTakesCount' },
+  { key:'instrumentTakes', countField:'instrumentTakesCount' },
+  { key:'mixes', countField:'mixesCount' }
+];
+function resolveBoardFeedPages(feed){
+  if (!feed || typeof feed !== 'object' || feed.feedFormat !== 2
+      || !feed.boardPages || typeof feed.boardPages !== 'object')
+    return Promise.resolve(feed);
+  var manifest = feed.boardPages;
+  var jobs = BOARD_PAGE_KEYS.map(function(spec){
+    var paths = manifest[spec.key];
+    if (!Array.isArray(paths))
+      return Promise.reject(new Error('board pages manifest carries no list for ' + spec.key));
+    if (!paths.length){
+      if (boardCountValue(feed[spec.countField]) !== 0)
+        return Promise.reject(new Error('board pages manifest is empty for ' + spec.key + ' but the core count disagrees'));
+      return Promise.resolve({ key: spec.key, entries: [] });
     }
-    window[cbName] = function(envelope){
-      try {
-        if (!envelope || typeof envelope !== 'object' || !envelope.data
-            || typeof envelope.data.content !== 'string'){
-          finish(new Error('page GitHub channel answered empty')); return;
-        }
-        if (envelope.meta && typeof envelope.meta.status === 'number' && envelope.meta.status !== 200){
-          finish(new Error('page GitHub channel answered ' + envelope.meta.status)); return;
-        }
-        var bin = atob(envelope.data.content.replace(/\s+/g, ''));
-        var text;
-        if (typeof TextDecoder === 'function'){
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          text = new TextDecoder('utf-8').decode(bytes);
-        } else {
-          text = decodeURIComponent(escape(bin));
-        }
-        var obj = JSON.parse(text);
-        if (!obj || typeof obj !== 'object'){ finish(new Error('page GitHub channel carried no page')); return; }
-        finish(null, obj);
-      } catch (e) { finish(e); }
-    };
-    script = document.createElement('script');
-    script.async = true;
-    script.onerror = function(){ finish(new Error('page GitHub channel failed to load')); };
-    script.src = 'https://api.github.com/repos/kittyxero/xero-state/contents/' + repoPath
-      + '?callback=' + cbName;
-    document.head.appendChild(script);
-  });
-}
-function fetchBoardPageFile(repoPath){
-  return fetchRepoFileLive(repoPath).then(null, function(){
-    return fetchRepoFileViaGitHub(repoPath);
-  });
-}
-var BOARD_PAGE_KEYS = ['pianoTakes', 'instrumentTakes', 'mixes'];
-var BOARD_PAGE_COUNT_FIELDS = { pianoTakes: 'pianoTakesCount', instrumentTakes: 'instrumentTakesCount', mixes: 'mixesCount' };
-function resolveBoardPages(feed){
-  var manifest = (feed && feed.boardPages) || {};
-  var byKey = {};
-  var jobs = [];
-  BOARD_PAGE_KEYS.forEach(function(key){
-    var files = Array.isArray(manifest[key]) ? manifest[key] : [];
-    byKey[key] = files.map(function(){ return null; });
-    files.forEach(function(file, idx){
-      jobs.push(fetchBoardPageFile(file).then(function(body){
-        if (!body || !Array.isArray(body.entries) || body.key !== key)
-          throw new Error('board page shape mismatch');
-        byKey[key][idx] = body;
-      }));
+    return Promise.all(paths.map(function(p){ return fetchBoardRepoJson(p); })).then(function(bodies){
+      var total = null;
+      var assembled = [];
+      for (var bi = 0; bi < bodies.length; bi++){
+        var body = bodies[bi];
+        if (!body || typeof body !== 'object' || Array.isArray(body))
+          throw new Error('board page for ' + spec.key + ' is not an object');
+        if (body.key !== spec.key)
+          throw new Error('board page key mismatch for ' + spec.key);
+        if (!Array.isArray(body.entries))
+          throw new Error('board page for ' + spec.key + ' carries no entries');
+        var t = boardCountValue(body.total);
+        if (t === null)
+          throw new Error('board page for ' + spec.key + ' carries no total');
+        if (total === null) total = t;
+        else if (t !== total)
+          throw new Error('board pages for ' + spec.key + ' disagree on total');
+        assembled = assembled.concat(body.entries);
+      }
+      if (assembled.length !== total)
+        throw new Error('board pages for ' + spec.key + ' assembled ' + assembled.length + ' of ' + total);
+      var coreCount = boardCountValue(feed[spec.countField]);
+      if (coreCount === null || assembled.length !== coreCount)
+        throw new Error('board pages for ' + spec.key + ' assembled ' + assembled.length + ' but the core count is ' + coreCount);
+      return { key: spec.key, entries: assembled };
     });
   });
-  return Promise.all(jobs).then(function(){
-    for (var k = 0; k < BOARD_PAGE_KEYS.length; k++){
-      var key = BOARD_PAGE_KEYS[k];
-      var bodies = byKey[key];
-      var all = [];
-      var total = null;
-      for (var i = 0; i < bodies.length; i++){
-        if (!bodies[i]) return null;
-        if (total === null) total = bodies[i].total;
-        if (bodies[i].total !== total) return null;
-        for (var j = 0; j < bodies[i].entries.length; j++) all.push(bodies[i].entries[j]);
-      }
-      if (total !== null && all.length !== total) return null;
-      var cf = feed[BOARD_PAGE_COUNT_FIELDS[key]];
-      if (typeof cf === 'string' && cf.trim() !== '') cf = Number(cf);
-      if (typeof cf === 'number' && isFinite(cf) && all.length !== cf) return null;
-      feed[key] = all;
-    }
+  return Promise.all(jobs).then(function(results){
+    for (var ri = 0; ri < results.length; ri++) feed[results[ri].key] = results[ri].entries;
     delete feed.boardPages;
     delete feed.feedFormat;
     return feed;
-  }, function(){ return null; });
+  });
 }
 var visitorFeedRetryCount = 0;
 function scheduleVisitorFeedRetry(){
@@ -12770,25 +13189,6 @@ function fetchVisitorFeed(){
     feedPromise = fetchVisitorFeedLive();
   }
   function boardArrived(feed){
-    /* split-board resolution (Dec 4, 2026): a feedFormat-2 core
-       is reassembled from its board page files before the exact
-       arrival path below runs — nothing downstream can tell the
-       board arrived in pieces. A core whose pages cannot be
-       fetched or do not add up is treated as a failed fetch and
-       retried, never applied in part. A feed with no manifest is
-       the old single-file shape and passes straight through */
-    if (feed && typeof feed === 'object' && feed.feedFormat === 2 && feed.boardPages){
-      resolveBoardPages(feed).then(function(assembled){
-        if (assembled){ boardArrivedWhole(assembled); }
-        else { visitorFeedFetchInFlight = false; scheduleVisitorFeedRetry(); }
-      }, function(){
-        visitorFeedFetchInFlight = false; scheduleVisitorFeedRetry();
-      });
-      return;
-    }
-    boardArrivedWhole(feed);
-  }
-  function boardArrivedWhole(feed){
     visitorFeedFetchInFlight = false;
     /* the race guard (round-2 R1): a board fetch started before
        his brain landed can resolve AFTER it — and board state
@@ -12828,8 +13228,32 @@ function fetchVisitorFeed(){
        the next few attempts, and the brain cycle keeps
        offering both routes again on its own cadence */
     scheduleVisitorFeedRetry();
+    /* if the failure parked the GitHub channel (a drained
+       quota), a retry is also booked for the moment the
+       park lifts — the quick retries and the poll would
+       otherwise keep testing a channel known to be down */
+    scheduleBoardFeedParkRetry();
   }
-  feedPromise.then(boardArrived, function(){
+  /* a decoded feed from ANY channel — the early prefetch
+     adoption included — is resolved first when it is a
+     split (feedFormat 2) core: its board pages are fetched
+     and validated before the feed is applied anywhere, the
+     late applyBoardMusic-only path included. A resolution
+     failure is a failed board fetch, whole and entire: the
+     ordinary boardFailed retry path owns what happens next
+     and no partial board is ever applied */
+  function boardDecoded(feed){
+    resolveBoardFeedPages(feed).then(boardArrived, boardFailed);
+  }
+  feedPromise.then(boardDecoded, function(){
+    /* while the GitHub channel is parked on its rate-limit
+       cooldown, the script attempt is not spent at all: it
+       could only die silently against the same drained quota
+       (a 20 s hang per attempt, in the unwrapped-403 case),
+       so the attempt ends here and the retry logic — quick
+       retries, the standing poll, and the park-lift retry
+       booked in boardFailed — owns what happens next */
+    if (boardGhChannelParked()){ boardFailed(); return; }
     /* the fetch channel failed — on the share serving that is
        the CSP wall described above the GitHub channel, and it
        fails instantly and permanently, so the script channel
@@ -12841,7 +13265,7 @@ function fetchVisitorFeed(){
        fetchVisitorFeedViaGitHub's sibling block): unpinned
        third-party script, and incapable of carrying the
        board at its size besides */
-    fetchVisitorFeedViaGitHub().then(boardArrived, boardFailed);
+    fetchVisitorFeedViaGitHub().then(boardDecoded, boardFailed);
   });
 }
 /* the feed, reshaped into exactly the state applyBrainNow and
@@ -13056,11 +13480,14 @@ function noteDayCount(n){
 function applyBoardMusic(feed){
   if (!feed || typeof feed !== 'object') return;
   var changed = false;
-  if (Array.isArray(feed.instrumentTakes) && feed.instrumentTakes.length){
-    if (instSourceTick === null || typeof feed.tick !== 'number' || feed.tick >= instSourceTick){
-      brainInstrumentTakes = feed.instrumentTakes.slice();
-      if (typeof feed.tick === 'number') instSourceTick = feed.tick;
-      changed = true;
+  if (Array.isArray(feed.instrumentTakes)){
+    brainInstLoaded = true;
+    if (feed.instrumentTakes.length){
+      if (instSourceTick === null || typeof feed.tick !== 'number' || feed.tick >= instSourceTick){
+        brainInstrumentTakes = feed.instrumentTakes.slice();
+        if (typeof feed.tick === 'number') instSourceTick = feed.tick;
+        changed = true;
+      }
     }
   }
   if (Array.isArray(feed.mixes) && feed.mixes.length){
@@ -13071,6 +13498,7 @@ function applyBoardMusic(feed){
       changed = true;
     }
   }
+  applyShrineNotes(feed);   /* the Blue Box list's single source rides the same board answer in the owner view too (Dec 4) */
   if (typeof feed.dayCount === 'number') noteDayCount(feed.dayCount);
   if (changed && typeof renderWorkPanel === 'function') renderWorkPanel();
 }
@@ -13117,6 +13545,7 @@ function applyBoardWork(feed){
     }
   }
   if (Array.isArray(feed.instrumentTakes)){
+    brainInstLoaded = true;
     /* the stale-slice guard (Dec 2, mixes visibility fix):
        a slice OLDER than the one the current list came from
        never replaces it — a cached mirror answer (measured
@@ -13303,34 +13732,16 @@ function applyVisitorFeed(feed){
      refreshes his feelings and leaves the visit standing */
   try { applyBrainNow(data); } catch (e) {}
   if (typeof renderWorkPanel === 'function') renderWorkPanel();
-  /* BLUE BOX NOTES FROM THE BOARD (Nov 29, bug hunt #9): since
-     brain v77 the published board DOES carry his notes — the
-     slice's notes list, {id, text, read, reply} with names
-     stripped — so in this mode the Blue Box list renders from
-     the board exactly as the brain-connected path renders it
-     from getState (see syncBlueBoxFromBrain): the same
-     normalisation into the panel's mirror, then the same
-     renderBlueBoxList, which sets note and reply text through
-     textContent only, so a note and its reply ("His reply: …")
-     show as plain text, never markup. A slice carrying no
-     notes field leaves the list as it stands, exactly as a
-     brain read without notes does */
-  if (Array.isArray(feed.notes)){
-    var fromBoard = [];
-    for (var bni = 0; bni < feed.notes.length; bni++){
-      var bnn = feed.notes[bni];
-      if (!bnn || typeof bnn.text !== 'string') continue;
-      var bReply = null;
-      if (typeof bnn.reply === 'string' && bnn.reply) bReply = { text: bnn.reply, tick: null };
-      else if (bnn.reply && typeof bnn.reply.text === 'string' && bnn.reply.text)
-        bReply = { text: bnn.reply.text, tick: (typeof bnn.reply.tick === 'number') ? bnn.reply.tick : null };
-      fromBoard.push({ text: bnn.text, read: !!bnn.read, brainId: (typeof bnn.id === 'number') ? bnn.id : null, reply: bReply });
-    }
-    fromBoard.sort(function(a, b){ return (a.brainId || 0) - (b.brainId || 0); });
-    mind.blueboxNotes = fromBoard;
-    blueboxSourceTick = feed.tick;   /* verification harness (§0): the board tick this render came from */
-    renderBlueBoxList();
-  }
+  /* BLUE BOX NOTES FROM THE FEED (Dec 4): the Blue Box list's
+     single source is the feed's shrineNotes — the export of
+     his real Pi inbox — applied by the shared applyShrineNotes
+     (the same call the owner view's board poll makes), which
+     normalises the entries into the panel's mirror and renders
+     through renderBlueBoxList: note text, read state and
+     "His reply: …" set through textContent only, never
+     markup. A feed carrying no shrineNotes yet leaves the
+     list simply empty */
+  applyShrineNotes(feed);
   /* COHERENCE (finish, Nov 23; notes half corrected Nov 29,
      bug hunt #9): the published board still carries no
      drawings, so in this mode the drawings list has no source
@@ -13348,89 +13759,90 @@ function applyVisitorFeed(feed){
   var boardNoteEl = document.getElementById('feed-board-note');
   if (boardNoteEl) boardNoteEl.style.display = 'block';
 }
-/* the panel's list IS the brain's notes list: every sync
-   replaces the mirror with the notes getState returns — text
-   and read state exactly as his inbox holds them, oldest first
-   (the list renders newest first) — so notes left from anywhere
-   show here with their real state, not just notes this page
-   sent. A note this panel has just sent that a sync has not
-   caught up with yet is kept alongside it; anything the brain
-   no longer holds is dropped — its inbox is the truth. A failed
-   pull changes nothing and claims nothing */
+/* ---- the Blue Box list's single source (Dec 4): the
+   published feed's shrineNotes — the export of his real inbox
+   (the Pi's shrine_notes) that state.json carries, entries
+   { text, read, reply } with his reply text when one exists.
+   Every feed arrival applies them here, in board mode
+   (applyVisitorFeed) and in the owner view (applyBoardMusic)
+   alike: the entries normalise into the panel's mirror,
+   oldest first (the list renders newest first), and
+   renderBlueBoxList draws them — note text, 'waiting for
+   him' / 'he has read this one', and 'His reply: ...' when he
+   has answered — all through textContent, never markup. A
+   feed carrying no shrineNotes yet means the list is simply
+   empty. The old the-brain notes-store mirror is gone: that
+   store was frozen and unreachable from the public site, and
+   no note sent to it ever reached him ---- */
+var blueboxFeedIds = null;   /* the ids of the shrineNotes the last feed application rendered (the PAN-01 check's truth — the panel's source is the feed now, not the brain's notes store) */
+function applyShrineNotes(feed){
+  if (!feed || typeof feed !== 'object') return;
+  var src = Array.isArray(feed.shrineNotes) ? feed.shrineNotes : [];
+  var out = [];
+  for (var si2 = 0; si2 < src.length; si2++){
+    var sn2 = src[si2];
+    if (!sn2 || typeof sn2.text !== 'string') continue;
+    var sReply = null;
+    if (typeof sn2.reply === 'string' && sn2.reply) sReply = { text: sn2.reply, tick: null };
+    else if (sn2.reply && typeof sn2.reply.text === 'string' && sn2.reply.text)
+      sReply = { text: sn2.reply.text, tick: (typeof sn2.reply.tick === 'number') ? sn2.reply.tick : null };
+    out.push({ text: sn2.text, read: !!sn2.read, brainId: (typeof sn2.id === 'number') ? sn2.id : null, reply: sReply });
+  }
+  out.sort(function(a, b){ return (a.brainId || 0) - (b.brainId || 0); });
+  mind.blueboxNotes = out;
+  blueboxFeedIds = out.map(function(n){ return n.brainId; });
+  if (typeof feed.tick === 'number') blueboxSourceTick = feed.tick;   /* verification harness (§0): the board tick this render came from */
+  renderBlueBoxList();
+}
+/* a panel sync (Dec 4): the notes half no longer reads the
+   brain's notes store at all — it re-fetches the published
+   feed, whose arrival re-applies shrineNotes through
+   applyShrineNotes, and re-renders the mirror already in hand
+   in the meantime. The drawings beside the notes still render
+   from the brain's own read, exactly as before: getState's
+   drawings list is the brain's visitor-drawings store, newest
+   first, each payload exactly as stored — that wire is
+   unchanged */
 function syncBlueBoxFromBrain(){
+  try { fetchVisitorFeed(); } catch (e) {}
+  renderBlueBoxList();
   getBrainState().then(function(data){
     if (!data) return;
-    /* the drawings beside the notes render from the same read:
-       getState's drawings list is the brain's visitor-drawings
-       store, newest first, each payload exactly as stored */
     if (Array.isArray(data.drawings) && typeof renderBlueBoxDrawings === 'function')
       renderBlueBoxDrawings(data.drawings);
-    if (!data.notes) return;
-    blueboxSourceTick = (typeof data.tickCount === 'number') ? data.tickCount : null;   /* verification harness (§0): the brain tick this render came from */
-    var fromBrain = [];
-    for (var bi = 0; bi < data.notes.length; bi++){
-      var bn = data.notes[bi];
-      if (!bn || typeof bn.text !== 'string') continue;
-      fromBrain.push({ text: bn.text, read: !!bn.read, brainId: (typeof bn.id === 'number') ? bn.id : null, reply: (bn.reply && typeof bn.reply.text === 'string') ? { text: bn.reply.text, tick: (typeof bn.reply.tick === 'number') ? bn.reply.tick : null } : null });
-    }
-    fromBrain.sort(function(a, b){ return (a.brainId || 0) - (b.brainId || 0); });
-    var kept = fromBrain.slice();
-    for (var mi = 0; mi < mind.blueboxNotes.length; mi++){
-      var mn = mind.blueboxNotes[mi];
-      var seen = false;
-      for (var ki = 0; ki < kept.length; ki++){
-        if (kept[ki].brainId !== null && kept[ki].brainId === mn.brainId){ seen = true; break; }
-        if (mn.brainId === null && kept[ki].text === mn.text){ seen = true; break; }
-      }
-      if (!seen){
-        /* kept alongside ONLY while a just-sent note could still
-           be catching up (round-2 R5): a local entry the brain's
-           list does not hold — neither by id nor by text — is
-           dropped once it is older than the catch-up window,
-           exactly as this sync's header above states ("anything
-           the brain no longer holds is dropped"). The old loop
-           re-added every unmatched local entry forever, so a
-           note the brain later dropped stayed on this panel for
-           the whole session */
-        if (mn.brainId === null && typeof mn.localAt === 'number' && (Date.now() - mn.localAt) < 45000) kept.push(mn);
-      }
-    }
-    if (kept.length > 30) kept.splice(0, kept.length - 30);
-    mind.blueboxNotes = kept;
-    renderBlueBoxList();
-  }, function(){ /* his inbox could not be reached from here just now — the list keeps showing the last state the brain confirmed, and nothing is faked */ });
+  }, function(){ /* his brain could not be reached from here just now — the drawings keep their last confirmed state, and nothing is faked */ });
 }
-var blueboxSending = false;
+/* ---- leaving a note (Dec 4): the GitHub-inbox handoff ----
+   The old wire posted the note to the the-brain artifact's
+   leaveNote action — a route that cannot exist on the public
+   site (GitHub Pages answers 405) and that in the app landed
+   in a frozen store Xero never reads; his real inbox (the
+   Pi's shrine_notes) never received a single note that way.
+   A note now travels as a GitHub issue on his state repo,
+   which his inbox reads: pressing the button opens the
+   new-issue page in a new tab with the note already in it —
+   the visitor's text, a blank line, and the postbox marker.
+   The handoff is NOT a delivery, and the status says so
+   plainly: the visitor presses Submit on GitHub (GitHub asks
+   them to sign in), the note reaches his inbox within a few
+   minutes, and once it does it appears in the list above via
+   the feed's shrineNotes. If the browser blocks the new tab,
+   the status carries a tappable link to the same page
+   instead. The visitor's words stay in the box until they
+   clear them — nothing here claims a send that did not
+   happen */
 blueboxSendBtn.addEventListener('click', function(){
-  if (visitorMode){
-    blueboxStatus.textContent = 'View-only for now: this shared page can\'t reach Xero right now, so new notes can\'t be sent from here yet.';
-    return;
-  }
-  var text = blueboxInput.value.replace(/\s+/g, ' ').trim();
+  var text = blueboxInput.value.trim();
   if (!text){ blueboxStatus.textContent = 'Write the note first — even a short one.'; blueboxInput.focus(); return; }
-  if (blueboxSending) return;
-  blueboxSending = true;
-  blueboxSendBtn.disabled = true;
-  blueboxStatus.textContent = 'Leaving it for him…';
-  callBrainAction('leaveNote', { text:text, author:'a visitor' }).then(function(data){
-    blueboxSending = false;
-    blueboxSendBtn.disabled = false;
-    mind.blueboxNotes.push({ text:text, read:false, brainId:(data && typeof data.id === 'number') ? data.id : null, localAt:Date.now() });   /* localAt marks a just-sent note still catching up with the brain's list (see syncBlueBoxFromBrain, round-2 R5) */
-    if (mind.blueboxNotes.length > 30) mind.blueboxNotes.splice(0, mind.blueboxNotes.length - 30);
-    blueboxInput.value = '';
-    blueboxStatus.textContent = 'Left for him — it is in The Blue Box now.';
-    renderBlueBoxList();
-    syncBlueBoxFromBrain();   /* reconcile the list with his inbox as the brain now holds it */
-  }, function(err){
-    blueboxSending = false;
-    blueboxSendBtn.disabled = false;
-    if (err && err.outcomeUnknown){
-      blueboxStatus.textContent = 'Your session refreshed while that was sending — reload and check his notes before sending it again, so it is not left twice.';
-    } else {
-      blueboxStatus.textContent = 'That note did not reach him — The Blue Box could not be reached just now. Your words are still in the box above; try again in a moment.';
-    }
-    blueboxInput.focus();
-  });
+  var url = 'https://github.com/kittyxero/xero-state/issues/new?title=' + encodeURIComponent('A note for Xero')
+    + '&body=' + encodeURIComponent(text + '\n\n— left at his town postbox');
+  var opened = null;
+  try { opened = window.open(url, '_blank'); } catch (e) { opened = null; }
+  if (opened){
+    blueboxStatus.textContent = 'Not delivered yet — your note has opened on GitHub in a new tab, with your words already in it. Press Submit there (GitHub will ask you to sign in) and it reaches Xero\'s inbox within a few minutes; once it does, it will appear in the list below. Your words stay in the box above until you clear them.';
+  } else {
+    blueboxStatus.innerHTML = 'Not delivered yet — your browser stopped the new tab from opening. <a href="' + url + '" target="_blank" rel="noopener">Tap here to open your note on GitHub</a>, then press Submit there (GitHub will ask you to sign in). It reaches Xero\'s inbox within a few minutes and will appear in the list below once it does.';
+  }
 });
 renderBlueBoxList();
 /* ================================================================
@@ -14118,6 +14530,7 @@ function syncPianoTakesFromBrain(){
          These lines stand so a brain that ever does carry them
          lands them under the same protection.) */
       if (data && Array.isArray(data.instrumentTakes) && data.instrumentTakes.length){
+        brainInstLoaded = true;
         if (instSourceTick === null || typeof data.tickCount !== 'number' || data.tickCount >= instSourceTick){
           brainInstrumentTakes = data.instrumentTakes.slice();
           if (typeof data.tickCount === 'number') instSourceTick = data.tickCount;
@@ -14228,6 +14641,7 @@ var instSourceTick = null;   /* the same, for the instrument takes list */
 var snapshotBrainMixes = null;   /* the build-time snapshot's mixes, kept aside: a board slice carrying no mixes field falls back to exactly this list, never to an empty panel */
 var snapshotBrainInstTakes = null;   /* the snapshot's instrument takes, kept aside for the same fallback */
 var brainInstrumentTakes = [];   /* his non-piano takes (flute, violin, ukulele, cello, clarinet) from the board feed's instrumentTakes — recorded all along, published nowhere until the fix crew carried them through the feed (Dec 2, 2026) */
+var brainInstLoaded = false;   /* an instrument-takes list has actually landed (live read or the build-time seed below), so the panel's empty line may speak for his record — the mixes panel's brainMixesLoaded rule, same reason (Dec 4) */
 var brainPiecesLoaded = false;
 (function seedWorkFromSnapshot(){
   var snap = BRAIN_WORK_SNAPSHOT;
@@ -14288,6 +14702,7 @@ var BRAIN_MIXES_SNAPSHOT = {"tick":5608,"atISO":"2026-12-03T15:16:10.314Z","mixe
   if (Array.isArray(snap.instrumentTakes) && snap.instrumentTakes.length){
     brainInstrumentTakes = snap.instrumentTakes.slice();
     snapshotBrainInstTakes = snap.instrumentTakes.slice();
+    brainInstLoaded = true;
     instSourceTick = snap.tick;
   }
 })();
@@ -14339,7 +14754,7 @@ function workPanelSignature(){
     var gameSig = [];
     for (var gi2 = 0; gi2 < arcadeGames.length; gi2++)
       gameSig.push(arcadeGames[gi2].slug + '|' + arcadeGames[gi2].title + '|' + arcadeGames[gi2].updatedTick);
-    parts.push('games[' + gameSig.join(',') + ']');
+    parts.push('games[' + gameSig.join(',') + ']' + (arcadeGamesLoaded ? 'L' : ''));
     var merged = mergedPianoTakes();
     var takeSig = [];
     for (var ti3 = 0; ti3 < merged.length; ti3++){
@@ -14369,7 +14784,7 @@ function workPanelSignature(){
       instSig.push((it3.id != null ? it3.id : '') + '|' + (it3.instrument || '') + '|' + (it3.tick != null ? it3.tick : '')
         + '|' + (it3.notes ? it3.notes.length : -1));
     }
-    parts.push('inst[' + instSig.join(',') + ']');
+    parts.push('inst[' + instSig.join(',') + ']' + (brainInstLoaded ? 'L' : ''));
     parts.push(recTake ? 'rec' + Math.round(recTake.t) + ':' + recTake.notes.length : 'rec-');
     parts.push((takePlayback && takePlayback.active && takePlayback.take)
       ? 'play' + pianoTakeKey(takePlayback.take) : 'play-');
@@ -14396,6 +14811,7 @@ function workPanelSignature(){
    contact, no choice math, nothing here steers him.
    ================================================================ */
 var arcadeGames = [];
+var arcadeGamesLoaded = false;   /* a games list has actually landed from his published games feed, so the panel's empty line may speak for his record — the mixes panel's brainMixesLoaded rule, same reason (Dec 4) */
 var arcadeGamesInFlight = false;
 var arcadeGamesLastCheckAt = 0;
 var ARCADE_GAMES_URL = 'https://raw.githubusercontent.com/kittyxero/xero-state/main/games.json';
@@ -14431,6 +14847,7 @@ function refreshArcadeGames(){
   fetchBoardJsonNoStore(ARCADE_GAMES_URL).then(function(data){
     arcadeGamesInFlight = false;
     var list = parseArcadeGames(data);
+    arcadeGamesLoaded = true;   /* the feed answered: the list below — even an empty one — is his record as published, so the empty line may say so */
     if (arcadeGamesSignature(list) === arcadeGamesSignature(arcadeGames)) return;
     arcadeGames = list;
     applyArcadeGames();
@@ -14507,6 +14924,12 @@ function renderWorkGames(){
       workGamesEl.appendChild(li);
     })(arcadeGames[i]);
   }
+  /* the empty line may only claim "no games" once the games
+     feed has actually landed and said so — before that it says
+     what is true (still loading), the mixes line's rule */
+  workGamesEmptyEl.textContent = arcadeGamesLoaded
+    ? "He hasn't made a game yet — when he does, it will be playable right here."
+    : 'His games are still loading…';
   workGamesEmptyEl.style.display = arcadeGames.length ? 'none' : '';
 }
 
@@ -14640,8 +15063,17 @@ function renderWorkPanel(force){
     workArtEl.appendChild(item);
   }
   workArtEmptyEl.style.display = ART_PIECES.length ? 'none' : '';
-  if (!ART_PIECES.length && brainPiecesLoaded && brainPieces.length)
-    workArtEmptyEl.textContent = 'None of his saved pieces carries a drawing — nothing to hang.';
+  if (!ART_PIECES.length)
+    /* the empty line may only speak for his record once the
+       pieces list has actually landed — before that it says
+       what is true (still loading), the mixes line's rule.
+       Loaded with pieces but no drawings is its own truth,
+       distinct from an empty record */
+    workArtEmptyEl.textContent = !brainPiecesLoaded
+      ? 'His paintings are still loading…'
+      : (brainPieces.length
+        ? 'None of his saved pieces carries a drawing — nothing to hang.'
+        : "He hasn't made anything yet.");
   /* his saved pieces, from his brain's pieces store (seeded
      from the build-time snapshot of that store, replaced by
      every live read that lands): title, the tick he saved it,
@@ -14895,7 +15327,13 @@ function renderWorkPanel(force){
         workInstEl.appendChild(li);
       })(instGrouped[ii]);
     }
-    if (workInstEmptyEl) workInstEmptyEl.style.display = brainInstrumentTakes.length ? 'none' : '';
+    if (workInstEmptyEl){
+      /* the empty line may only claim "no takes" once a list
+         has actually landed and said so — before that it says
+         what is true (still loading), the mixes line's rule */
+      workInstEmptyEl.textContent = brainInstLoaded ? 'No takes on other instruments in his record yet.' : 'His other-instrument takes are still loading…';
+      workInstEmptyEl.style.display = brainInstrumentTakes.length ? 'none' : '';
+    }
   }
   /* MIXES (takes recovery, Dec 2, 2026): his desk pieces,
      listed newest first with the mixes' own names — his words
@@ -15158,7 +15596,7 @@ setInterval(syncKeptAndClockFromBrain, 60000);
    The town-internal halves (all four surfaces agreeing with the
    one shared position state, insidePlace) ARE wired and run.
    ================================================================ */
-var TOWN_BUILD_STAMP = '2026-12-03-leftovers-fix';   /* DEC 3 LEFTOVERS FIX (the owner's "So do it" on the bot-sweep leftovers): (1) BENCH SITS — the page now reads his benchSits record: visitorFeedToBrainData carries the feed's benchSits rows through and applyBrainNow keys the seated rendering off an exact tick match (isBenchSitBeat, the couch pattern), the diary-text heuristic kept as fallback — his real sit (tick 5540, sit #1) is the only one on record and no sit is invented. (2) CHALKBOARD — moved off the big see-in window (its span sat entirely inside the opening) to the clear east wall stretch at x 4.25. DEC 3 MIX VOICES (the owner's order: a mix must not sound like a piano when its layers are not piano — each layer sounds as its own instrument): his stored mixes carry no recipe, so recoverMixLayers recovers every non-piano layer by exact whole-take matching against his instrument takes, tags its notes for the per-instrument voices in updatePlayback, and the His Work panel names the layers it recovered; mixes that are truly all piano (Three piano clouds) stay piano. DEC 3 OWNER-FIX PASS (the owner's phone sightings + his silent-Play report): Play turns sound on and the playback clock holds while the audio context is down, so no take — piano, cello, any instrument, any mix — plays through unheard; converted take notes are time-sorted for the player; instrument names are normalised before the voice dispatch; the piano bus is a touch louder. His house: the solid mid-height trim band no longer slices his bedroom (gone for the apartment — it was the "floor above the bed" and the bar over his upstairs window), and the bedroom's round window stands clear of the back-wall finish plane. His door (and every place's) now swings at his own crossings, not only at the visitor's approach. The pond: the water stands clear of the dirt and out-offsets it, so no dirt reads over it, and its collider stops the visitor at the waterline itself instead of mid-bank. DEC 3 PASS: SHIPPING PASS PHASE 2 LANDED (the pond in the square + pond bench, his chalkboard, creations display — ported hunk-by-hunk from the staged shipping-pass-2 lineage onto this one, stamp note in the phase-2 block below); the mixes + instrument-takes snapshot refreshed to his live record and the owner view given a live music path from the board (see BRAIN_MIXES_SNAPSHOT); per-instrument playback voices (see playInstrumentNote); the fabricated easel paintings removed (finishArtPiece is gone — only his real pieces show as his art); a Day count chip in the masthead, fed only by the feed's own dayCount field. SHIPPING PASS PHASE 1 (Dec 2): the staged town lineage merged hunk-by-hunk onto this production lineage (Arcade, shed sign, stair travel, street-name blanking, phone layout + defects, planting bed, masthead, flag asterisks) plus bench-sit and couch-session rendering; where the lineages overlapped (occupancy, shelf, doors, phone layout, masthead) production's own fixes stand. Dec 2, on top of the work-shed landing: THE FIX CREW PASS (the owner's standing order — fix everything the Dec 2 glitch hunt + access audit found broken; presentation and mechanics only, no choice math touched). (1) TREES: planting now reads surfaceHeight() — the west hill OR a backdrop ring dome, whichever stands taller — so the street-mouth trees the ring hills cross (surface 6.4–10.0 over their spots) are no longer swallowed to the canopy and read as floating; walking ground (groundHeight) is unchanged. (2) DOORS: the Library and Flower Shop doors take the established treatment — shut at rest, visitor swing capped at 1.0 rad (standing open at 2.0 put the Library's leaf through its wall; the Flower Shop door is the identical construction) — and the Music Shop's swing joins the capped set (its rest was already shut; its swing still clipped its pier). (3) WINDOWS: facade rows never place a small window over a storefront's big window (Flower Shop, Library, Arcade spans guarded), and every per-load random roll in window placement/glass/flower-boxes is now deterministic — the same town on every load, no flicker. The Studio's geometry was inspected: no placement defect (its facade carries no small windows; its one big window is exactly tiled) — the deterministic rolls cover what flickered there. (4) THE SHED HAS A SIGN: 'WORK SHED', a smaller plank of the standard make centred over its door (the standard panel cannot fit a 3.2 wall) — a cold visitor can now spot it. (5) PHONE: the masthead buttons wrap instead of running off the right edge in a scrollbar-less scroller (the masthead grows; --mast-h sized for two rows); the walk stick moves to the bottom LEFT and the map to the TOP RIGHT, as the owner asked; the dial rail rides above the stick. (6) THE CHIMNEY SUSPECT IS NOT REAL: every building's chimney is seated by the same formula (0.89 buried at its highest roof corner, 0.60 proud at the centre) — verified by sweep, nothing changed. (7) THE STAIRS WORK: the two discs that pushed the visitor out of the stair footprint are gone; the visitor climbs the real flight (playerFloorY follows the tread under him, eased), the upper floor gets its own furniture discs and a railing guard along the opening's west edge, and his eye rides the climb. Sideways entry mid-flight eases up through the stringer (a stated simplification); the under-stair void stays unenterable. (8) THE UPSTAIRS SHELF IS REAL: the seeded fake spines and fake pieces are gone; the shelf renders his record — kept books (bookshelf/keptBooks) as spines, his pieces as small objects — bare boards when the record is bare. (9) THE PLANTING BED reads multi-word species names (up to three words): 'sweet pea' renders — all 12 of his plantings, not 11. (10) OCCUPANCY LIGHTS: the living-room zone is reachable (zoning follows his act/fixture instead of an x-split every spot failed), and his house's unoccupied zones DIM to OCC_DIM_FRAC like every other building instead of dropping fully off. */
+var TOWN_BUILD_STAMP = '2026-12-03-gazebo-life';   /* DEC 3 GAZEBO LIFE (the owner's word, same day: the new gazebo looked "dull, kind of creepy" — give the GAZEBO more life; the wider town graphics revamp stays held at his word, and nothing here is pushed to runxero.net): the gazebo is dressed, not rebuilt — four warm post lanterns with a breathing PointLight and a soft light pool on the water, pennant bunting in the flower bed's species colours around the roof rim, four hanging flower baskets, a low bench with cushions in each bay, a two-tone rug at the centre, and a vine up each post. Placement keeps every hung thing outside his crossing (bunting and baskets at r 2.5–2.6 over the water, lanterns on the posts' outer faces) and the benches clear of both deck centrelines, and NO collider is added, moved or removed — pond walkability is exactly the pond-bridge build's (route walks on all four arms + flood-fill re-run unchanged), and the Beats filmstrip still loads his full history oldest → newest with Oldest on Beat #1. DEC 3 POND BRIDGE + GAZEBO (the owner's order, after the domain went live — graphics otherwise untouched, at his word): a small gazebo at the pond's centre and a wooden deck crossing the water in an X, corner to corner, landing on the bank at all four diagonal sides. The pond's single water disc is replaced by a generated ring of colliders (addPondColliders) whose fields stop at the waterline everywhere EXCEPT along the two deck lines and the gazebo floor, which stay open — the crossing is walkable in the town's own push-out logic (route-walked bank to gazebo to far bank on all four arms; a flood-fill from the bank reaches no deeper than the bridge-mouth shallows), the gazebo's four posts carry small colliders so crossing threads between them, and the minimap draws the pond, the X and the gazebo where they stand. DEC 3 LEFTOVERS FIX (the owner's "So do it" on the bot-sweep leftovers): (1) BENCH SITS — the page now reads his benchSits record: visitorFeedToBrainData carries the feed's benchSits rows through and applyBrainNow keys the seated rendering off an exact tick match (isBenchSitBeat, the couch pattern), the diary-text heuristic kept as fallback — his real sit (tick 5540, sit #1) is the only one on record and no sit is invented. (2) CHALKBOARD — moved off the big see-in window (its span sat entirely inside the opening) to the clear east wall stretch at x 4.25. DEC 3 MIX VOICES (the owner's order: a mix must not sound like a piano when its layers are not piano — each layer sounds as its own instrument): his stored mixes carry no recipe, so recoverMixLayers recovers every non-piano layer by exact whole-take matching against his instrument takes, tags its notes for the per-instrument voices in updatePlayback, and the His Work panel names the layers it recovered; mixes that are truly all piano (Three piano clouds) stay piano. DEC 3 OWNER-FIX PASS (the owner's phone sightings + his silent-Play report): Play turns sound on and the playback clock holds while the audio context is down, so no take — piano, cello, any instrument, any mix — plays through unheard; converted take notes are time-sorted for the player; instrument names are normalised before the voice dispatch; the piano bus is a touch louder. His house: the solid mid-height trim band no longer slices his bedroom (gone for the apartment — it was the "floor above the bed" and the bar over his upstairs window), and the bedroom's round window stands clear of the back-wall finish plane. His door (and every place's) now swings at his own crossings, not only at the visitor's approach. The pond: the water stands clear of the dirt and out-offsets it, so no dirt reads over it, and its collider stops the visitor at the waterline itself instead of mid-bank. DEC 3 PASS: SHIPPING PASS PHASE 2 LANDED (the pond in the square + pond bench, his chalkboard, creations display — ported hunk-by-hunk from the staged shipping-pass-2 lineage onto this one, stamp note in the phase-2 block below); the mixes + instrument-takes snapshot refreshed to his live record and the owner view given a live music path from the board (see BRAIN_MIXES_SNAPSHOT); per-instrument playback voices (see playInstrumentNote); the fabricated easel paintings removed (finishArtPiece is gone — only his real pieces show as his art); a Day count chip in the masthead, fed only by the feed's own dayCount field. SHIPPING PASS PHASE 1 (Dec 2): the staged town lineage merged hunk-by-hunk onto this production lineage (Arcade, shed sign, stair travel, street-name blanking, phone layout + defects, planting bed, masthead, flag asterisks) plus bench-sit and couch-session rendering; where the lineages overlapped (occupancy, shelf, doors, phone layout, masthead) production's own fixes stand. Dec 2, on top of the work-shed landing: THE FIX CREW PASS (the owner's standing order — fix everything the Dec 2 glitch hunt + access audit found broken; presentation and mechanics only, no choice math touched). (1) TREES: planting now reads surfaceHeight() — the west hill OR a backdrop ring dome, whichever stands taller — so the street-mouth trees the ring hills cross (surface 6.4–10.0 over their spots) are no longer swallowed to the canopy and read as floating; walking ground (groundHeight) is unchanged. (2) DOORS: the Library and Flower Shop doors take the established treatment — shut at rest, visitor swing capped at 1.0 rad (standing open at 2.0 put the Library's leaf through its wall; the Flower Shop door is the identical construction) — and the Music Shop's swing joins the capped set (its rest was already shut; its swing still clipped its pier). (3) WINDOWS: facade rows never place a small window over a storefront's big window (Flower Shop, Library, Arcade spans guarded), and every per-load random roll in window placement/glass/flower-boxes is now deterministic — the same town on every load, no flicker. The Studio's geometry was inspected: no placement defect (its facade carries no small windows; its one big window is exactly tiled) — the deterministic rolls cover what flickered there. (4) THE SHED HAS A SIGN: 'WORK SHED', a smaller plank of the standard make centred over its door (the standard panel cannot fit a 3.2 wall) — a cold visitor can now spot it. (5) PHONE: the masthead buttons wrap instead of running off the right edge in a scrollbar-less scroller (the masthead grows; --mast-h sized for two rows); the walk stick moves to the bottom LEFT and the map to the TOP RIGHT, as the owner asked; the dial rail rides above the stick. (6) THE CHIMNEY SUSPECT IS NOT REAL: every building's chimney is seated by the same formula (0.89 buried at its highest roof corner, 0.60 proud at the centre) — verified by sweep, nothing changed. (7) THE STAIRS WORK: the two discs that pushed the visitor out of the stair footprint are gone; the visitor climbs the real flight (playerFloorY follows the tread under him, eased), the upper floor gets its own furniture discs and a railing guard along the opening's west edge, and his eye rides the climb. Sideways entry mid-flight eases up through the stringer (a stated simplification); the under-stair void stays unenterable. (8) THE UPSTAIRS SHELF IS REAL: the seeded fake spines and fake pieces are gone; the shelf renders his record — kept books (bookshelf/keptBooks) as spines, his pieces as small objects — bare boards when the record is bare. (9) THE PLANTING BED reads multi-word species names (up to three words): 'sweet pea' renders — all 12 of his plantings, not 11. (10) OCCUPANCY LIGHTS: the living-room zone is reachable (zoning follows his act/fixture instead of an x-split every spot failed), and his house's unoccupied zones DIM to OCC_DIM_FRAC like every other building instead of dropping fully off. */
 
 /* FIX CREW PASS 2 (Dec 2, later — from the owner's live inspection
    of his house and town on his own screen, plus a read-only
@@ -15215,11 +15653,6 @@ var TOWN_BUILD_STAMP = '2026-12-03-leftovers-fix';   /* DEC 3 LEFTOVERS FIX (the
    (state payload + board feed + snapshot export) is the brain
    stack's takes-recovery landing of the same day. */
    /* Dec 2, on top of the occupancy-lights landing: THE WORK SHED — the little cottage at (-35, -16), at the north end of the short west lane beside the Studio, converted from a solid makeHouse cottage to a hollow enterable shell (buildWorkShedShell) on its own footprint in its own plaster and terracotta: a real door on its east face (shut at rest, DOORS-registered, visitor swing capped at the verified 1.0 rad of the Studio/house-door treatment), one see-in window with its glass renderOrder pinned, a plain desk with a computer, a workbench, and shelves holding one work board per OPEN project from his published record (bare shelves when he has none — the room reads the record, never a staged set). The shed joins PLACES (one make act, no BRAIN_NOW_MAP entry — the page places him only from his live record), ENTERABLE, BUILDING_PLACE, PLAYER_BUILDINGS and the FOCUS window frames like the other interiors, carries a SHEDFIG interior figure, and registers its warm lamp with the occupancy system. Presentation only: nothing here touches his choices, the brain, the publisher, or any choice math */
-/* the stamp also renders as a tiny muted suffix beside the
-   beat count in the Beats strip header (see #feed-build-stamp,
-   filled here and by updateFeedCount), so any screenshot of
-   the strip self-identifies the running build */
-(function(){ var se = document.getElementById('feed-build-stamp'); if (se && !se.textContent) se.textContent = '· build ' + TOWN_BUILD_STAMP; })();
 /* panel source ticks: the brain tickCount of the getState read
    each panel last rendered from (set inside the sync functions
    above); null = never synced from the brain */
@@ -15316,7 +15749,7 @@ var TOWN_MANIFEST = (function(){
       body: 'position',
       rightNowCard: 'position+currentAction',
       locationLabel: 'position',
-      blueboxPanel: 'stores.notes',
+      blueboxPanel: 'feed.shrineNotes',
       pianoTakesPanel: 'stores.pianoTakes',
       keptPanel: 'stores.keptItems',
       apartmentClock: 'clock'
@@ -15714,9 +16147,17 @@ function finishTownSelfTest(rawData, truthSource, readErr){
         'brain store', null, 'town panel', 'not compared — brain unreachable', [], ['brain unreachable'], 'town', 'reported only'));
     });
   } else {
-    results.push(auditPanelCheck('PAN-01', 'Blue Box notes panel vs brain notes store', 'notes',
-      auditBlueBoxIds().map(function(x){ return x === null ? 'unresolved' : x; }).sort(function(x, y){ return x - y; }),
-      blueboxSourceTick, { ids: truth.notes.ids, count: truth.notes.count }, truth.tick, degradeBlueBoxPanel));
+    /* PAN-01 (Dec 4): the Blue Box list's source is the published
+       feed's shrineNotes now, not the brain's notes store — the
+       brain store is retired and frozen, so comparing the panel
+       against it would fail a truthful panel and degrade it for
+       telling the truth. The check compares the rendered panel
+       against the shrineNotes the last feed application carried,
+       at that feed's own tick — the same same-tick rule as every
+       panel check, with the feed as the truth it renders from */
+    results.push(auditPanelCheck('PAN-01', 'Blue Box notes panel vs published feed shrineNotes', 'notes',
+      auditBlueBoxIds().map(function(x){ return x === null ? 'unresolved' : x; }),
+      blueboxSourceTick, { ids: (blueboxFeedIds || []).map(function(x){ return x === null ? 'unresolved' : x; }), count: blueboxFeedIds ? blueboxFeedIds.length : null }, blueboxSourceTick, degradeBlueBoxPanel));
     /* the piano panel renders the store list merged with this
        window's session takes; the check compares the STORE
        mirror (savedPianoTakes) against the brain store exactly,
@@ -16410,6 +16851,18 @@ function drawMinimap(t){
     if (dpm.round){ mapCtx.beginPath(); mapCtx.arc(C, C, 8.6 * S, 0, Math.PI * 2); mapCtx.fill(); }
     else mapCtx.fillRect(mx(dpm.x - dpm.w / 2), mz(dpm.z - dpm.d / 2), dpm.w * S, dpm.d * S);
   }
+  /* the pond in the square (Dec 3): its water, the X of the
+     bridge decks and the gazebo at the centre, drawn where
+     they stand so the map tells the same truth as the town */
+  mapCtx.fillStyle = '#5E9CC4';
+  mapCtx.beginPath(); mapCtx.arc(C, C, 7.7 * S, 0, Math.PI * 2); mapCtx.fill();
+  mapCtx.strokeStyle = '#8A7360'; mapCtx.lineWidth = 2;
+  mapCtx.beginPath();
+  mapCtx.moveTo(mx(-5.6), mz(-5.6)); mapCtx.lineTo(mx(5.6), mz(5.6));
+  mapCtx.moveTo(mx(-5.6), mz(5.6)); mapCtx.lineTo(mx(5.6), mz(-5.6));
+  mapCtx.stroke();
+  mapCtx.fillStyle = '#66707C';
+  mapCtx.beginPath(); mapCtx.arc(C, C, 1.9, 0, Math.PI * 2); mapCtx.fill();
   for (var i = 0; i < mapBuildings.length; i++){
     var b = mapBuildings[i];
     mapCtx.fillStyle = b.apt ? '#2F7FC4' : '#F7FCFF';
@@ -16633,6 +17086,27 @@ function animate(){
     updateDoors(dt);
     if (wallClockRunning) updateWallClockHands();   /* his wall clock: hands track the real time while it runs, and stand still while the brain says it is stopped */
     plazaGlow.intensity = reduced ? 0.45 : 0.42 + Math.sin(t * 2.2) * 0.08;
+    /* the gazebo's lanterns breathe on the same ambient
+       pattern (Dec 3 gazebo-life pass): a slow warm pulse on
+       the light, the lantern glass and its pool on the water,
+       and a gentle sway on the bunting and hanging baskets —
+       all of it steady under reduced motion, like the glow
+       above */
+    if (gazeboLife.light){
+      var gzPulse = reduced ? 1 : 0.92 + Math.sin(t * 2.6) * 0.05 + Math.sin(t * 7.3) * 0.03;
+      gazeboLife.light.intensity = 1.1 * gzPulse;
+      for (var glm = 0; glm < gazeboLife.lanternMats.length; glm++)
+        gazeboLife.lanternMats[glm].emissiveIntensity = 1.5 * gzPulse;
+      for (var ghm = 0; ghm < gazeboLife.haloMats.length; ghm++)
+        gazeboLife.haloMats[ghm].opacity = 0.16 * gzPulse;
+      if (gazeboLife.poolMat)
+        gazeboLife.poolMat.opacity = reduced ? 0.12 : 0.1 + Math.sin(t * 2.6) * 0.025;
+      if (!reduced) for (var gsw = 0; gsw < gazeboLife.sway.length; gsw++){
+        var sw2 = gazeboLife.sway[gsw];
+        sw2.grp.rotation.z = Math.sin(t * 1.3 + sw2.ph) * sw2.amp;
+        sw2.grp.rotation.x = Math.cos(t * 1.1 + sw2.ph) * sw2.amp * 0.6;
+      }
+    }
     /* arcade screens stay blank and dark — arcadeGlow is always
        empty, so nothing in the arcade pulses or lights up */
     for (var ag = 0; ag < arcadeGlow.length; ag++){
@@ -16835,8 +17309,8 @@ else startXeroTown();
 <script>
 /* FEELINGS DIALS (stage-2 layout, Nov 26) — presentation only.
    The town's own code writes each feeling into its value span
-   exactly as it always has (a number for Spark / Mood /
-   Curiosity, Asleep / Awake for Sleep). This script
+   exactly as it always has (a number for Pep / Glow /
+   Curiosity / Rest — energy, joy, wonder, mood). This script
    only watches those spans and mirrors the value into the --p
    custom property that draws the dial's arc, so the gauges in
    the left rail always agree with the numbers they carry. It
@@ -16844,8 +17318,6 @@ else startXeroTown();
 (function(){
   function dialValue(text){
     var t = (text || '').replace(/^\s+|\s+$/g, '');
-    if (t === 'Asleep') return 100;
-    if (t === 'Awake') return 0;
     var n = parseFloat(t);
     if (isNaN(n)) return 0;
     return Math.max(0, Math.min(100, n));
@@ -16861,7 +17333,7 @@ else startXeroTown();
       new MutationObserver(sync).observe(val, { childList:true, characterData:true, subtree:true });
     }
   }
-  wire('feel-energy'); wire('feel-mood'); wire('feel-wonder'); wire('feel-sleep');
+  wire('feel-energy'); wire('feel-joy'); wire('feel-wonder'); wire('feel-mood');
 })();
 </script>
 </body>
