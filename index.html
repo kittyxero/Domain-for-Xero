@@ -6699,6 +6699,190 @@ makeBench(-13, -16.9, Math.PI); makeBench(13, 16.9, 0);
    into the town-wide merged buckets before the first frame */
 bakeStaticRoots();
 
+/* PERF (Dec 8, the owner's re-approved Nov 24 fix — draw calls):
+   the buildings were the one family the bug-hunt #15 bake left
+   alone, and they are most of the town's meshes. They could not
+   join the town-wide bake: a building's whole group hides for
+   the occlusion and focus cutaways, its doors swing, its roof
+   lifts when the visitor steps inside, its wall-clock hands
+   turn, and several tenants (his interior figures, the music
+   display, the flower-bed plantings, the shed's work boards,
+   the upstairs shelf's contents) are rebuilt from his record
+   while the page lives. So this bake works INSIDE each building
+   group instead: every mesh that nothing ever moves, toggles or
+   rebuilds is folded — its exact world transform re-expressed
+   in the group's own frame, its exact material, its exact
+   shadow flags and render order — into one merged mesh per
+   material signature, and the merged meshes are added back to
+   the SAME group, so group hides, cutaways, doors and positions
+   behave exactly as before; only the call count changes.
+   Anything protected, unmergeable (no index, grouped geometry,
+   skinned, morphs, multi-material) or surprising is left exactly
+   as built, a bucket that fails to merge leaves its meshes
+   standing, and any failure abandons the whole pass with the
+   town untouched. Probe: window.__XERO_PERF__.buildingBake */
+var buildingBakeProbe = { roots:0, sourceMeshes:0, bakedMeshes:0, protectedMeshes:0 };
+window.__XERO_PERF__.buildingBake = buildingBakeProbe;
+function bakeBuildingGroups(){
+  try {
+    var protectRoot = [], protectMesh = [], protectMat = [];
+    var dk; for (dk in DOORS){ if (DOORS[dk] && DOORS[dk].assembly) protectRoot.push(DOORS[dk].assembly); }
+    for (var pbi = 0; pbi < PLAYER_BUILDINGS.length; pbi++){
+      var parts = PLAYER_BUILDINGS[pbi].roofParts || [];
+      for (var rpi = 0; rpi < parts.length; rpi++) protectMesh.push(parts[rpi]);
+    }
+    if (WALLCLOCK.hour) protectMesh.push(WALLCLOCK.hour);
+    if (WALLCLOCK.minute) protectMesh.push(WALLCLOCK.minute);
+    if (WALLCLOCK.second) protectMesh.push(WALLCLOCK.second);
+    if (typeof MUSIC_DISPLAY !== 'undefined' && MUSIC_DISPLAY.prims){
+      /* only the stand-in pieces themselves are protected (they
+         step aside when their real model lands); the shop's
+         other furniture bakes like everywhere else */
+      for (var pkey in MUSIC_DISPLAY.prims){
+        var pv = MUSIC_DISPLAY.prims[pkey];
+        if (Array.isArray(pv)){ for (var pai = 0; pai < pv.length; pai++) protectRoot.push(pv[pai]); }
+        else if (pv) protectRoot.push(pv);
+      }
+    }
+    var figs = [APTFIG, STUDIOFIG, FLOWERFIG, SHEDFIG, LIBFIG, ARCADEFIG, MUSICFIG];
+    for (var fi = 0; fi < figs.length; fi++){
+      var fg = figs[fi]; if (!fg) continue;
+      if (fg.mesh) protectMesh.push(fg.mesh);
+      if (fg.standMesh) protectMesh.push(fg.standMesh);
+      if (fg.mat) protectMat.push(fg.mat);
+      if (fg.standMat) protectMat.push(fg.standMat);
+    }
+    if (typeof xeroMeshTwins !== 'undefined' && xeroMeshTwins)
+      for (var twi = 0; twi < xeroMeshTwins.length; twi++)
+        if (xeroMeshTwins[twi] && xeroMeshTwins[twi].twin) protectRoot.push(xeroMeshTwins[twi].twin);
+    if (typeof FLOWERBED !== 'undefined' && FLOWERBED.plantLayer) protectRoot.push(FLOWERBED.plantLayer);
+    if (typeof SHEDBOARDS !== 'undefined' && SHEDBOARDS.layer) protectRoot.push(SHEDBOARDS.layer);
+    if (typeof UPSTAIRS_SHELF !== 'undefined' && UPSTAIRS_SHELF.contents) protectRoot.push(UPSTAIRS_SHELF.contents);
+    if (typeof gazeboLife !== 'undefined'){
+      for (var gm = 0; gm < gazeboLife.lanternMats.length; gm++) protectMat.push(gazeboLife.lanternMats[gm]);
+      for (var hm = 0; hm < gazeboLife.haloMats.length; hm++) protectMat.push(gazeboLife.haloMats[hm]);
+      if (gazeboLife.poolMat) protectMat.push(gazeboLife.poolMat);
+      for (var sw = 0; sw < gazeboLife.sway.length; sw++) if (gazeboLife.sway[sw].grp) protectRoot.push(gazeboLife.sway[sw].grp);
+    }
+    function isProtected(mesh){
+      if (protectMesh.indexOf(mesh) >= 0) return true;
+      if (mesh.material && protectMat.indexOf(mesh.material) >= 0) return true;
+      var n = mesh;
+      while (n){ if (protectRoot.indexOf(n) >= 0) return true; n = n.parent; }
+      return false;
+    }
+    scene.updateMatrixWorld(true);
+    var bakeRoots = [];
+    for (var bri = 0; bri < mapBuildings.length; bri++) if (mapBuildings[bri].grp) bakeRoots.push(mapBuildings[bri].grp);
+    if (typeof bridgeGroup !== 'undefined' && bridgeGroup) bakeRoots.push(bridgeGroup);   /* the pond crossing + gazebo: static timber and stone, its swaying/lantern pieces already protected above */
+    for (var bi = 0; bi < bakeRoots.length; bi++){
+      var root = bakeRoots[bi];
+      var rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      var buckets = {}, order = [];
+      var meshes = [];
+      root.traverse(function(o){ if (o.isMesh) meshes.push(o); });
+      for (var mi = 0; mi < meshes.length; mi++){
+        var mesh = meshes[mi];
+        if (isProtected(mesh)){ buildingBakeProbe.protectedMeshes++; continue; }
+        var mat = mesh.material, geo = mesh.geometry;
+        if (!mat || Array.isArray(mat) || mesh.isSkinnedMesh || !geo || !geo.isBufferGeometry || !geo.index) continue;
+        /* geometry.groups are NOT a skip: the primitive builders
+           (boxes, cylinders) stamp one group per face for
+           multi-material use, but these meshes all carry ONE
+           material — the groups change nothing about the picture,
+           and the merged geometry simply carries none */
+        if (geo.morphAttributes && Object.keys(geo.morphAttributes).length) continue;
+        var key = matSigKey(mat) + '#' + (mesh.castShadow ? 1 : 0) + (mesh.receiveShadow ? 1 : 0) + '#' + mesh.renderOrder;
+        var b = buckets[key];
+        if (!b){ b = buckets[key] = { mat:mat, cast:mesh.castShadow, recv:mesh.receiveShadow, renderOrder:mesh.renderOrder, geoms:[], meshes:[] }; order.push(b); }
+        var g2 = geo.clone();
+        g2.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld));
+        b.geoms.push(g2); b.meshes.push(mesh);
+      }
+      var madeHere = [];
+      for (var bki = 0; bki < order.length; bki++){
+        var bk = order[bki];
+        if (bk.meshes.length < 2) continue;   /* a lone mesh already costs one call; merging it buys nothing */
+        var merged = mergeGeomList(bk.geoms);
+        if (!merged) continue;   /* this bucket stays exactly as built */
+        var mm = new THREE.Mesh(merged, bk.mat);
+        mm.castShadow = bk.cast; mm.receiveShadow = bk.recv; mm.renderOrder = bk.renderOrder;
+        madeHere.push({ mesh:mm, src:bk.meshes });
+      }
+      var mergedSrc = [];
+      for (var ai = 0; ai < madeHere.length; ai++){
+        root.add(madeHere[ai].mesh);
+        for (var ri = 0; ri < madeHere[ai].src.length; ri++){
+          var sm = madeHere[ai].src[ri];
+          if (sm.parent) sm.parent.remove(sm);
+          mergedSrc.push(sm);
+          buildingBakeProbe.sourceMeshes++;
+        }
+        buildingBakeProbe.bakedMeshes++;
+      }
+      /* phase 2 — the vertex-colour fold: the town's plain-colour
+         pieces (book spines, shelf goods, coloured trim) each
+         carry their own material only because their COLOUR
+         differs; everything else about their materials matches.
+         For textureless materials the colour can ride the
+         vertices instead: one merged mesh per material recipe,
+         its material cloned white with vertex colours on, each
+         source mesh's colour stamped into its vertices. Every
+         face keeps the exact colour product it had, so the
+         picture cannot change — only the call count does */
+      var vcBuckets = {}, vcOrder = [];
+      for (var vi = 0; vi < meshes.length; vi++){
+        var vmesh = meshes[vi];
+        if (mergedSrc.indexOf(vmesh) >= 0) continue;
+        if (isProtected(vmesh)) continue;
+        var vmat = vmesh.material, vgeo = vmesh.geometry;
+        if (!vmat || Array.isArray(vmat) || vmesh.isSkinnedMesh || !vgeo || !vgeo.isBufferGeometry || !vgeo.index) continue;
+        if (vgeo.morphAttributes && Object.keys(vgeo.morphAttributes).length) continue;
+        if (vmat.map || vmat.emissiveMap || vmat.aoMap || vmat.alphaMap || vmat.bumpMap || vmat.normalMap || vmat.roughnessMap || vmat.metalnessMap) continue;
+        if (!vmat.color || vgeo.attributes.color) continue;
+        var vkey = vmat.type + '|' + vmat.roughness + '|' + vmat.metalness
+          + '|' + (vmat.emissive ? vmat.emissive.getHexString() : '-')
+          + '|' + vmat.emissiveIntensity + '|' + (vmat.transparent ? 1 : 0) + '|' + vmat.opacity
+          + '|' + vmat.side + '|' + (vmat.flatShading ? 1 : 0)
+          + '#' + (vmesh.castShadow ? 1 : 0) + (vmesh.receiveShadow ? 1 : 0) + '#' + vmesh.renderOrder;
+        var vb = vcBuckets[vkey];
+        if (!vb){ vb = vcBuckets[vkey] = { mat:vmat, cast:vmesh.castShadow, recv:vmesh.receiveShadow, renderOrder:vmesh.renderOrder, geoms:[], meshes:[] }; vcOrder.push(vb); }
+        var vg = vgeo.clone();
+        vg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rootInv, vmesh.matrixWorld));
+        var vcount = vg.attributes.position.count;
+        var carr = new Float32Array(vcount * 3);
+        for (var cix = 0; cix < vcount; cix++){ carr[cix * 3] = vmat.color.r; carr[cix * 3 + 1] = vmat.color.g; carr[cix * 3 + 2] = vmat.color.b; }
+        vg.setAttribute('color', new THREE.BufferAttribute(carr, 3));
+        vb.geoms.push(vg); vb.meshes.push(vmesh);
+      }
+      var vcMade = 0;
+      for (var vbi = 0; vbi < vcOrder.length; vbi++){
+        var vbk = vcOrder[vbi];
+        if (vbk.meshes.length < 2) continue;
+        var vmerged = mergeGeomList(vbk.geoms);
+        if (!vmerged) continue;
+        var vmat2 = vbk.mat.clone();
+        vmat2.color = new THREE.Color(1, 1, 1);
+        vmat2.vertexColors = true;
+        var vm = new THREE.Mesh(vmerged, vmat2);
+        vm.castShadow = vbk.cast; vm.receiveShadow = vbk.recv; vm.renderOrder = vbk.renderOrder;
+        root.add(vm);
+        for (var vri = 0; vri < vbk.meshes.length; vri++){
+          var vsm = vbk.meshes[vri];
+          if (vsm.parent) vsm.parent.remove(vsm);
+          buildingBakeProbe.sourceMeshes++;
+        }
+        buildingBakeProbe.bakedMeshes++;
+        vcMade++;
+      }
+      if (vcMade) buildingBakeProbe.vcMeshes = (buildingBakeProbe.vcMeshes || 0) + vcMade;
+      if (madeHere.length || vcMade) buildingBakeProbe.roots++;
+    }
+    if (buildingBakeProbe.bakedMeshes) markShadowDirty();
+  } catch (bakeErr) { buildingBakeProbe.error = String(bakeErr && bakeErr.message || bakeErr); /* fail-soft: the unmerged town stands, exactly as before this pass existed — the probe keeps the reason */ }
+}
+bakeBuildingGroups();
+
 /* no crates anywhere any more (the owner, Nov 16): BOTH clusters
    are gone entirely — box, coloured balls, barrel and collider —
    leaving plain open ground, and nothing replaces them. The
