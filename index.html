@@ -10565,6 +10565,62 @@ var takeSeq = 0;
 var recTake = null;    /* the take being captured right now */
 var suppressRec = false;
 var takePlayback = { active:false, take:null, t:0, idx:0 };
+/* SAMPLED RENDERS (Dec 15): the board now carries, on every piano
+   take, instrument take and mix, the relative path of a real
+   rendered audio file of that very take (audio/piano-<id>.ogg,
+   audio/instrument-<id>.ogg, audio/mix-<id>.ogg in the same
+   xero-state repo the feed lives in), or null when a take has no
+   render. When a take carries a path, playTake plays the FILE —
+   the actual instrument, at the take's own timing — through
+   pianoBus, so the SOUND toggle and levels behave exactly as
+   they do for the synth voices. A null is never fetched or
+   played: the take keeps today's synth path, note for note. A
+   fetch or decode failure falls back to the synth path for that
+   take rather than going silent. Decoded buffers are cached by
+   URL, so replaying a take does not refetch it */
+var TAKE_AUDIO_BASE = 'https://raw.githubusercontent.com/kittyxero/xero-state/main/';
+var takeAudioCache = {};
+function takeAudioURL(take){
+  if (!take || typeof take.audio !== 'string' || !take.audio) return null;
+  return TAKE_AUDIO_BASE + take.audio;
+}
+function loadTakeAudio(url){
+  if (takeAudioCache[url]) return takeAudioCache[url];
+  takeAudioCache[url] = fetch(url).then(function(r){
+    if (!r.ok) throw new Error('take audio HTTP ' + r.status);
+    return r.arrayBuffer();
+  }).then(function(ab){ return audioCtx.decodeAudioData(ab); });
+  return takeAudioCache[url];
+}
+function stopTakeAudioSource(){
+  if (takePlayback.audioSrc){
+    try { takePlayback.audioSrc.onended = null; takePlayback.audioSrc.stop(); } catch (e) {}
+    try { takePlayback.audioSrc.disconnect(); } catch (e) {}
+    takePlayback.audioSrc = null;
+  }
+}
+function startTakeAudio(take){
+  var url = takeAudioURL(take);
+  if (!url || !audioCtx || !pianoBus) return;
+  takePlayback.audioMode = true;
+  loadTakeAudio(url).then(function(buf){
+    if (!takePlayback.active || takePlayback.take !== take || !takePlayback.audioMode) return;
+    if (!audioCtx || !pianoBus){ takePlayback.audioMode = false; return; }
+    var srcNode = audioCtx.createBufferSource();
+    srcNode.buffer = buf;
+    srcNode.connect(pianoBus);
+    srcNode.onended = function(){
+      if (takePlayback.audioSrc === srcNode){ takePlayback.audioSrc = null; stopTakePlayback(); }
+    };
+    takePlayback.audioSrc = srcNode;
+    try { srcNode.start(); } catch (e) { takePlayback.audioMode = false; takePlayback.audioSrc = null; }
+  }).catch(function(){
+    if (takePlayback.active && takePlayback.take === take && takePlayback.audioMode){
+      takePlayback.audioMode = false; takePlayback.t = 0; takePlayback.idx = 0;
+      delete takeAudioCache[url];
+    }
+  });
+}
 function playPianoNote(m, vel, dur){
   /* capture first, before the audio guard: his practice is kept
      whether or not this visitor has sound on — the recorder sits
@@ -11146,10 +11202,13 @@ function playTake(take){
      it always has */
   if (!soundEnabled){ soundEnabled = true; persistSoundChoice(); }
   unlockAudio(true); refreshSoundBtn();
+  stopTakeAudioSource();   /* a render from the take being replaced must not play on under the new one */
   takePlayback = { active:true, take:take, t:0, idx:0 };
+  if (takeAudioURL(take)) startTakeAudio(take);   /* this take has a real render: play the file, not the synth voices */
   if (typeof renderWorkPanel === 'function') renderWorkPanel();
 }
 function stopTakePlayback(){
+  stopTakeAudioSource();
   takePlayback = { active:false, take:null, t:0, idx:0 };
   if (typeof renderWorkPanel === 'function') renderWorkPanel();
 }
@@ -11166,6 +11225,17 @@ function updatePlayback(dt){
      no context at all there is nothing to wait for, and the
      take runs out exactly as before */
   if (audioCtx && audioCtx.state !== 'running') return;
+  if (takePlayback.audioMode){
+    /* this take's own render is playing (or still loading)
+       through pianoBus: no notes are scheduled. The SOUND
+       toggle still governs — turning it off stops the render,
+       as it silences every synth voice. The buffer's own end
+       stops the playback (onended in startTakeAudio), and a
+       suspended context froze the buffer along with the clock
+       above, exactly as the note path holds */
+    if (!soundEnabled) stopTakePlayback();
+    return;
+  }
   var take = takePlayback.take;
   takePlayback.t += dt;
   suppressRec = true;
@@ -14411,6 +14481,7 @@ function brainTakeToInternal(entry){
     source:(typeof entry.source === 'string') ? entry.source : null,
     outcome:(typeof entry.outcome === 'string') ? entry.outcome : null,
     instrument:(typeof entry.instrument === 'string' && entry.instrument) ? entry.instrument : null,   /* the instrument this take was played on (Dec 3): updatePlayback dispatches its voice on it */
+    audio:(typeof entry.audio === 'string' && entry.audio) ? entry.audio : null,   /* the sampled render of this very take, when the board carries one (Dec 15): playTake plays the file instead of the synth voices; null keeps the synth path exactly, and file playback is never attempted for a null */
     tick:(typeof entry.tick === 'number') ? entry.tick : 0,
     dur:durSec,
     durationMs:(typeof entry.durationMs === 'number') ? entry.durationMs : Math.round(durSec * 1000),
@@ -15780,7 +15851,7 @@ setInterval(syncKeptAndClockFromBrain, 60000);
    The town-internal halves (all four surfaces agreeing with the
    one shared position state, insidePlace) ARE wired and run.
    ================================================================ */
-var TOWN_BUILD_STAMP = '2026-12-03-gazebo-life';   /* DEC 3 GAZEBO LIFE (the owner's word, same day: the new gazebo looked "dull, kind of creepy" — give the GAZEBO more life; the wider town graphics revamp stays held at his word, and nothing here is pushed to runxero.net): the gazebo is dressed, not rebuilt — four warm post lanterns with a breathing PointLight and a soft light pool on the water, pennant bunting in the flower bed's species colours around the roof rim, four hanging flower baskets, a low bench with cushions in each bay, a two-tone rug at the centre, and a vine up each post. Placement keeps every hung thing outside his crossing (bunting and baskets at r 2.5–2.6 over the water, lanterns on the posts' outer faces) and the benches clear of both deck centrelines, and NO collider is added, moved or removed — pond walkability is exactly the pond-bridge build's (route walks on all four arms + flood-fill re-run unchanged), and the Beats filmstrip still loads his full history oldest → newest with Oldest on Beat #1. DEC 3 POND BRIDGE + GAZEBO (the owner's order, after the domain went live — graphics otherwise untouched, at his word): a small gazebo at the pond's centre and a wooden deck crossing the water in an X, corner to corner, landing on the bank at all four diagonal sides. The pond's single water disc is replaced by a generated ring of colliders (addPondColliders) whose fields stop at the waterline everywhere EXCEPT along the two deck lines and the gazebo floor, which stay open — the crossing is walkable in the town's own push-out logic (route-walked bank to gazebo to far bank on all four arms; a flood-fill from the bank reaches no deeper than the bridge-mouth shallows), the gazebo's four posts carry small colliders so crossing threads between them, and the minimap draws the pond, the X and the gazebo where they stand. DEC 3 LEFTOVERS FIX (the owner's "So do it" on the bot-sweep leftovers): (1) BENCH SITS — the page now reads his benchSits record: visitorFeedToBrainData carries the feed's benchSits rows through and applyBrainNow keys the seated rendering off an exact tick match (isBenchSitBeat, the couch pattern), the diary-text heuristic kept as fallback — his real sit (tick 5540, sit #1) is the only one on record and no sit is invented. (2) CHALKBOARD — moved off the big see-in window (its span sat entirely inside the opening) to the clear east wall stretch at x 4.25. DEC 3 MIX VOICES (the owner's order: a mix must not sound like a piano when its layers are not piano — each layer sounds as its own instrument): his stored mixes carry no recipe, so recoverMixLayers recovers every non-piano layer by exact whole-take matching against his instrument takes, tags its notes for the per-instrument voices in updatePlayback, and the His Work panel names the layers it recovered; mixes that are truly all piano (Three piano clouds) stay piano. DEC 3 OWNER-FIX PASS (the owner's phone sightings + his silent-Play report): Play turns sound on and the playback clock holds while the audio context is down, so no take — piano, cello, any instrument, any mix — plays through unheard; converted take notes are time-sorted for the player; instrument names are normalised before the voice dispatch; the piano bus is a touch louder. His house: the solid mid-height trim band no longer slices his bedroom (gone for the apartment — it was the "floor above the bed" and the bar over his upstairs window), and the bedroom's round window stands clear of the back-wall finish plane. His door (and every place's) now swings at his own crossings, not only at the visitor's approach. The pond: the water stands clear of the dirt and out-offsets it, so no dirt reads over it, and its collider stops the visitor at the waterline itself instead of mid-bank. DEC 3 PASS: SHIPPING PASS PHASE 2 LANDED (the pond in the square + pond bench, his chalkboard, creations display — ported hunk-by-hunk from the staged shipping-pass-2 lineage onto this one, stamp note in the phase-2 block below); the mixes + instrument-takes snapshot refreshed to his live record and the owner view given a live music path from the board (see BRAIN_MIXES_SNAPSHOT); per-instrument playback voices (see playInstrumentNote); the fabricated easel paintings removed (finishArtPiece is gone — only his real pieces show as his art); a Day count chip in the masthead, fed only by the feed's own dayCount field. SHIPPING PASS PHASE 1 (Dec 2): the staged town lineage merged hunk-by-hunk onto this production lineage (Arcade, shed sign, stair travel, street-name blanking, phone layout + defects, planting bed, masthead, flag asterisks) plus bench-sit and couch-session rendering; where the lineages overlapped (occupancy, shelf, doors, phone layout, masthead) production's own fixes stand. Dec 2, on top of the work-shed landing: THE FIX CREW PASS (the owner's standing order — fix everything the Dec 2 glitch hunt + access audit found broken; presentation and mechanics only, no choice math touched). (1) TREES: planting now reads surfaceHeight() — the west hill OR a backdrop ring dome, whichever stands taller — so the street-mouth trees the ring hills cross (surface 6.4–10.0 over their spots) are no longer swallowed to the canopy and read as floating; walking ground (groundHeight) is unchanged. (2) DOORS: the Library and Flower Shop doors take the established treatment — shut at rest, visitor swing capped at 1.0 rad (standing open at 2.0 put the Library's leaf through its wall; the Flower Shop door is the identical construction) — and the Music Shop's swing joins the capped set (its rest was already shut; its swing still clipped its pier). (3) WINDOWS: facade rows never place a small window over a storefront's big window (Flower Shop, Library, Arcade spans guarded), and every per-load random roll in window placement/glass/flower-boxes is now deterministic — the same town on every load, no flicker. The Studio's geometry was inspected: no placement defect (its facade carries no small windows; its one big window is exactly tiled) — the deterministic rolls cover what flickered there. (4) THE SHED HAS A SIGN: 'WORK SHED', a smaller plank of the standard make centred over its door (the standard panel cannot fit a 3.2 wall) — a cold visitor can now spot it. (5) PHONE: the masthead buttons wrap instead of running off the right edge in a scrollbar-less scroller (the masthead grows; --mast-h sized for two rows); the walk stick moves to the bottom LEFT and the map to the TOP RIGHT, as the owner asked; the dial rail rides above the stick. (6) THE CHIMNEY SUSPECT IS NOT REAL: every building's chimney is seated by the same formula (0.89 buried at its highest roof corner, 0.60 proud at the centre) — verified by sweep, nothing changed. (7) THE STAIRS WORK: the two discs that pushed the visitor out of the stair footprint are gone; the visitor climbs the real flight (playerFloorY follows the tread under him, eased), the upper floor gets its own furniture discs and a railing guard along the opening's west edge, and his eye rides the climb. Sideways entry mid-flight eases up through the stringer (a stated simplification); the under-stair void stays unenterable. (8) THE UPSTAIRS SHELF IS REAL: the seeded fake spines and fake pieces are gone; the shelf renders his record — kept books (bookshelf/keptBooks) as spines, his pieces as small objects — bare boards when the record is bare. (9) THE PLANTING BED reads multi-word species names (up to three words): 'sweet pea' renders — all 12 of his plantings, not 11. (10) OCCUPANCY LIGHTS: the living-room zone is reachable (zoning follows his act/fixture instead of an x-split every spot failed), and his house's unoccupied zones DIM to OCC_DIM_FRAC like every other building instead of dropping fully off. */
+var TOWN_BUILD_STAMP = '2026-12-15-sampled-player';   /* DEC 3 GAZEBO LIFE (the owner's word, same day: the new gazebo looked "dull, kind of creepy" — give the GAZEBO more life; the wider town graphics revamp stays held at his word, and nothing here is pushed to runxero.net): the gazebo is dressed, not rebuilt — four warm post lanterns with a breathing PointLight and a soft light pool on the water, pennant bunting in the flower bed's species colours around the roof rim, four hanging flower baskets, a low bench with cushions in each bay, a two-tone rug at the centre, and a vine up each post. Placement keeps every hung thing outside his crossing (bunting and baskets at r 2.5–2.6 over the water, lanterns on the posts' outer faces) and the benches clear of both deck centrelines, and NO collider is added, moved or removed — pond walkability is exactly the pond-bridge build's (route walks on all four arms + flood-fill re-run unchanged), and the Beats filmstrip still loads his full history oldest → newest with Oldest on Beat #1. DEC 3 POND BRIDGE + GAZEBO (the owner's order, after the domain went live — graphics otherwise untouched, at his word): a small gazebo at the pond's centre and a wooden deck crossing the water in an X, corner to corner, landing on the bank at all four diagonal sides. The pond's single water disc is replaced by a generated ring of colliders (addPondColliders) whose fields stop at the waterline everywhere EXCEPT along the two deck lines and the gazebo floor, which stay open — the crossing is walkable in the town's own push-out logic (route-walked bank to gazebo to far bank on all four arms; a flood-fill from the bank reaches no deeper than the bridge-mouth shallows), the gazebo's four posts carry small colliders so crossing threads between them, and the minimap draws the pond, the X and the gazebo where they stand. DEC 3 LEFTOVERS FIX (the owner's "So do it" on the bot-sweep leftovers): (1) BENCH SITS — the page now reads his benchSits record: visitorFeedToBrainData carries the feed's benchSits rows through and applyBrainNow keys the seated rendering off an exact tick match (isBenchSitBeat, the couch pattern), the diary-text heuristic kept as fallback — his real sit (tick 5540, sit #1) is the only one on record and no sit is invented. (2) CHALKBOARD — moved off the big see-in window (its span sat entirely inside the opening) to the clear east wall stretch at x 4.25. DEC 3 MIX VOICES (the owner's order: a mix must not sound like a piano when its layers are not piano — each layer sounds as its own instrument): his stored mixes carry no recipe, so recoverMixLayers recovers every non-piano layer by exact whole-take matching against his instrument takes, tags its notes for the per-instrument voices in updatePlayback, and the His Work panel names the layers it recovered; mixes that are truly all piano (Three piano clouds) stay piano. DEC 3 OWNER-FIX PASS (the owner's phone sightings + his silent-Play report): Play turns sound on and the playback clock holds while the audio context is down, so no take — piano, cello, any instrument, any mix — plays through unheard; converted take notes are time-sorted for the player; instrument names are normalised before the voice dispatch; the piano bus is a touch louder. His house: the solid mid-height trim band no longer slices his bedroom (gone for the apartment — it was the "floor above the bed" and the bar over his upstairs window), and the bedroom's round window stands clear of the back-wall finish plane. His door (and every place's) now swings at his own crossings, not only at the visitor's approach. The pond: the water stands clear of the dirt and out-offsets it, so no dirt reads over it, and its collider stops the visitor at the waterline itself instead of mid-bank. DEC 3 PASS: SHIPPING PASS PHASE 2 LANDED (the pond in the square + pond bench, his chalkboard, creations display — ported hunk-by-hunk from the staged shipping-pass-2 lineage onto this one, stamp note in the phase-2 block below); the mixes + instrument-takes snapshot refreshed to his live record and the owner view given a live music path from the board (see BRAIN_MIXES_SNAPSHOT); per-instrument playback voices (see playInstrumentNote); the fabricated easel paintings removed (finishArtPiece is gone — only his real pieces show as his art); a Day count chip in the masthead, fed only by the feed's own dayCount field. SHIPPING PASS PHASE 1 (Dec 2): the staged town lineage merged hunk-by-hunk onto this production lineage (Arcade, shed sign, stair travel, street-name blanking, phone layout + defects, planting bed, masthead, flag asterisks) plus bench-sit and couch-session rendering; where the lineages overlapped (occupancy, shelf, doors, phone layout, masthead) production's own fixes stand. Dec 2, on top of the work-shed landing: THE FIX CREW PASS (the owner's standing order — fix everything the Dec 2 glitch hunt + access audit found broken; presentation and mechanics only, no choice math touched). (1) TREES: planting now reads surfaceHeight() — the west hill OR a backdrop ring dome, whichever stands taller — so the street-mouth trees the ring hills cross (surface 6.4–10.0 over their spots) are no longer swallowed to the canopy and read as floating; walking ground (groundHeight) is unchanged. (2) DOORS: the Library and Flower Shop doors take the established treatment — shut at rest, visitor swing capped at 1.0 rad (standing open at 2.0 put the Library's leaf through its wall; the Flower Shop door is the identical construction) — and the Music Shop's swing joins the capped set (its rest was already shut; its swing still clipped its pier). (3) WINDOWS: facade rows never place a small window over a storefront's big window (Flower Shop, Library, Arcade spans guarded), and every per-load random roll in window placement/glass/flower-boxes is now deterministic — the same town on every load, no flicker. The Studio's geometry was inspected: no placement defect (its facade carries no small windows; its one big window is exactly tiled) — the deterministic rolls cover what flickered there. (4) THE SHED HAS A SIGN: 'WORK SHED', a smaller plank of the standard make centred over its door (the standard panel cannot fit a 3.2 wall) — a cold visitor can now spot it. (5) PHONE: the masthead buttons wrap instead of running off the right edge in a scrollbar-less scroller (the masthead grows; --mast-h sized for two rows); the walk stick moves to the bottom LEFT and the map to the TOP RIGHT, as the owner asked; the dial rail rides above the stick. (6) THE CHIMNEY SUSPECT IS NOT REAL: every building's chimney is seated by the same formula (0.89 buried at its highest roof corner, 0.60 proud at the centre) — verified by sweep, nothing changed. (7) THE STAIRS WORK: the two discs that pushed the visitor out of the stair footprint are gone; the visitor climbs the real flight (playerFloorY follows the tread under him, eased), the upper floor gets its own furniture discs and a railing guard along the opening's west edge, and his eye rides the climb. Sideways entry mid-flight eases up through the stringer (a stated simplification); the under-stair void stays unenterable. (8) THE UPSTAIRS SHELF IS REAL: the seeded fake spines and fake pieces are gone; the shelf renders his record — kept books (bookshelf/keptBooks) as spines, his pieces as small objects — bare boards when the record is bare. (9) THE PLANTING BED reads multi-word species names (up to three words): 'sweet pea' renders — all 12 of his plantings, not 11. (10) OCCUPANCY LIGHTS: the living-room zone is reachable (zoning follows his act/fixture instead of an x-split every spot failed), and his house's unoccupied zones DIM to OCC_DIM_FRAC like every other building instead of dropping fully off. */
 
 /* FIX CREW PASS 2 (Dec 2, later — from the owner's live inspection
    of his house and town on his own screen, plus a read-only
