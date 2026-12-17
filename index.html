@@ -15666,6 +15666,16 @@ else window.addEventListener('load', function(){ setTimeout(syncPianoTakesFromBr
    stops the hands; no field (or an unreachable brain) leaves
    the clock running. Nothing here steers him — it only shows
    what he has kept and whether his clock is running.
+   FALLBACK (Dec 16): when the brain read cannot reach him
+   at all — the public site, where the brain route is
+   unreachable by design — the shelf falls back to the
+   keptItems his publisher puts on the public board
+   (syncKeptFromPublished, below), so the panel shows what
+   he has kept instead of the unreachable line. A landed
+   brain read always wins and clears the flag; the
+   published list is labelled as his published record
+   wherever it shows and never claims a brain
+   confirmation it did not get.
    ================================================================ */
 var keptPanel = document.getElementById('kept');
 var keptTab = document.getElementById('kept-tab');
@@ -15674,6 +15684,7 @@ var keptEmptyEl = document.getElementById('kept-empty');
 var keptItemsMirror = [];   /* the brain's keptItems, exactly as the last confirmed getState returned them */
 var keptSyncConfirmed = false;   /* a getState read has landed, so the shelf's empty line may speak for the store */
 var keptSyncUnreachable = false;   /* the latest sync attempt could not reach the brain at all */
+var keptFromPublished = false;   /* the mirror is showing his published record because the brain read could not reach him — labelled as the record wherever it shows, never a brain confirmation */
 function keptEntryName(entry){
   if (typeof entry === 'string') return entry;
   if (!entry || typeof entry !== 'object') return null;
@@ -15706,7 +15717,14 @@ function renderKeptList(){
     keptListEl.appendChild(row);
   }
   if (keptListEl.children.length){
-    keptEmptyEl.style.display = 'none';
+    if (keptFromPublished){
+      /* the list on show is his published record, not a
+         live brain read — the line under it says so */
+      keptEmptyEl.textContent = 'From his published record \u2014 this window could not reach his brain just now.';
+      keptEmptyEl.style.display = '';
+    } else {
+      keptEmptyEl.style.display = 'none';
+    }
   } else {
     keptEmptyEl.style.display = '';
     /* the empty line may only claim the store is empty once a
@@ -15717,11 +15735,13 @@ function renderKeptList(){
        simply never been checked, which reads exactly like a
        broken shelf. Until a read confirms the store, the line
        says only what is true: still checking, or unreachable */
-    keptEmptyEl.textContent = !keptSyncConfirmed
-      ? (keptSyncUnreachable
-          ? 'Couldn\u2019t reach his record just now \u2014 this shelf lists only what his brain confirms, and it will fill in when a read lands.'
-          : 'Checking what he has kept\u2026')
-      : 'Nothing kept yet \u2014 when he finds something out in town and keeps it, it will be listed here.';
+    keptEmptyEl.textContent = keptFromPublished
+      ? 'Nothing kept yet \u2014 his published record lists nothing here; this window could not reach his brain just now.'
+      : (!keptSyncConfirmed
+          ? (keptSyncUnreachable
+              ? 'Couldn\u2019t reach his record just now \u2014 this shelf lists only what his brain confirms, and it will fill in when a read lands.'
+              : 'Checking what he has kept\u2026')
+          : 'Nothing kept yet \u2014 when he finds something out in town and keeps it, it will be listed here.');
   }
 }
 /* the brain's clock state, however it is spelled: a string like
@@ -15762,6 +15782,7 @@ function syncKeptAndClockFromBrain(){
       if (!data || typeof data !== 'object') return;
       keptSyncConfirmed = true;   /* a brain read landed: the shelf's empty line may now speak for the store */
       keptSyncUnreachable = false;
+      keptFromPublished = false;   /* a live read outranks the published record */
       var store = (data.state && typeof data.state === 'object') ? data.state : data;
       var items = null;
       if (Array.isArray(data.keptItems)) items = data.keptItems;
@@ -15783,8 +15804,48 @@ function syncKeptAndClockFromBrain(){
     }, function(){ /* the brain could not be reached just now — the panel keeps showing the last state it confirmed, the clock keeps its last known state, and nothing is faked; the shelf's empty line is re-rendered so that, until a read has ever confirmed the store, it says unreachable instead of claiming he has kept nothing */
       keptSyncUnreachable = true;
       renderKeptList();
+      syncKeptFromPublished();   /* the published record may still answer for the shelf (below) */
     });
   } catch (e) { /* syncing what he kept is best-effort only */ }
+}
+/* HIS SHELF FROM HIS PUBLISHED RECORD — the fallback (Dec 16):
+   runs ONLY when a brain read has failed outright (the sync's
+   rejection path, above). The published board carries his
+   keptItems (the publisher slices them onto state.json), so a
+   window that cannot reach his brain — the public site, where
+   the brain route is unreachable by design — can still show
+   what he has kept, labelled as his published record wherever
+   it shows. The ladder is the page's own: the board slice
+   already applied (visitorFeed), then a live fetch of the
+   board, then the GitHub channel the CSP-restricted servings
+   use. A published list that never lands changes nothing: the
+   unreachable line stands. Nothing here touches his clock —
+   the board carries no clock state this panel may speak for. */
+function applyKeptFromPublished(feed){
+  if (!feed || !Array.isArray(feed.keptItems)) return false;
+  keptItemsMirror = feed.keptItems.slice();
+  keptFromPublished = true;
+  keptSourceTick = (typeof feed.tick === 'number') ? feed.tick : null;   /* verification harness (§0) */
+  renderKeptList();
+  return true;
+}
+function syncKeptFromPublished(){
+  try {
+    if (typeof visitorFeed !== 'undefined' && visitorFeed && applyKeptFromPublished(visitorFeed)) return;
+    if (typeof fetchVisitorFeedLive === 'function'){
+      fetchVisitorFeedLive().then(function(feed){
+        if (!applyKeptFromPublished(feed) && typeof fetchVisitorFeedViaGitHub === 'function'){
+          fetchVisitorFeedViaGitHub().then(function(feed2){ applyKeptFromPublished(feed2); }, function(){});
+        }
+      }, function(){
+        if (typeof fetchVisitorFeedViaGitHub === 'function'){
+          fetchVisitorFeedViaGitHub().then(function(feed2){ applyKeptFromPublished(feed2); }, function(){});
+        }
+      });
+    } else if (typeof fetchVisitorFeedViaGitHub === 'function'){
+      fetchVisitorFeedViaGitHub().then(function(feed){ applyKeptFromPublished(feed); }, function(){});
+    }
+  } catch (e) { /* the published fallback is best-effort only */ }
 }
 function setKept(open){
   keptPanel.classList.toggle('open', open);
@@ -15851,7 +15912,7 @@ setInterval(syncKeptAndClockFromBrain, 60000);
    The town-internal halves (all four surfaces agreeing with the
    one shared position state, insidePlace) ARE wired and run.
    ================================================================ */
-var TOWN_BUILD_STAMP = '2026-12-15-sampled-player';   /* DEC 3 GAZEBO LIFE (the owner's word, same day: the new gazebo looked "dull, kind of creepy" — give the GAZEBO more life; the wider town graphics revamp stays held at his word, and nothing here is pushed to runxero.net): the gazebo is dressed, not rebuilt — four warm post lanterns with a breathing PointLight and a soft light pool on the water, pennant bunting in the flower bed's species colours around the roof rim, four hanging flower baskets, a low bench with cushions in each bay, a two-tone rug at the centre, and a vine up each post. Placement keeps every hung thing outside his crossing (bunting and baskets at r 2.5–2.6 over the water, lanterns on the posts' outer faces) and the benches clear of both deck centrelines, and NO collider is added, moved or removed — pond walkability is exactly the pond-bridge build's (route walks on all four arms + flood-fill re-run unchanged), and the Beats filmstrip still loads his full history oldest → newest with Oldest on Beat #1. DEC 3 POND BRIDGE + GAZEBO (the owner's order, after the domain went live — graphics otherwise untouched, at his word): a small gazebo at the pond's centre and a wooden deck crossing the water in an X, corner to corner, landing on the bank at all four diagonal sides. The pond's single water disc is replaced by a generated ring of colliders (addPondColliders) whose fields stop at the waterline everywhere EXCEPT along the two deck lines and the gazebo floor, which stay open — the crossing is walkable in the town's own push-out logic (route-walked bank to gazebo to far bank on all four arms; a flood-fill from the bank reaches no deeper than the bridge-mouth shallows), the gazebo's four posts carry small colliders so crossing threads between them, and the minimap draws the pond, the X and the gazebo where they stand. DEC 3 LEFTOVERS FIX (the owner's "So do it" on the bot-sweep leftovers): (1) BENCH SITS — the page now reads his benchSits record: visitorFeedToBrainData carries the feed's benchSits rows through and applyBrainNow keys the seated rendering off an exact tick match (isBenchSitBeat, the couch pattern), the diary-text heuristic kept as fallback — his real sit (tick 5540, sit #1) is the only one on record and no sit is invented. (2) CHALKBOARD — moved off the big see-in window (its span sat entirely inside the opening) to the clear east wall stretch at x 4.25. DEC 3 MIX VOICES (the owner's order: a mix must not sound like a piano when its layers are not piano — each layer sounds as its own instrument): his stored mixes carry no recipe, so recoverMixLayers recovers every non-piano layer by exact whole-take matching against his instrument takes, tags its notes for the per-instrument voices in updatePlayback, and the His Work panel names the layers it recovered; mixes that are truly all piano (Three piano clouds) stay piano. DEC 3 OWNER-FIX PASS (the owner's phone sightings + his silent-Play report): Play turns sound on and the playback clock holds while the audio context is down, so no take — piano, cello, any instrument, any mix — plays through unheard; converted take notes are time-sorted for the player; instrument names are normalised before the voice dispatch; the piano bus is a touch louder. His house: the solid mid-height trim band no longer slices his bedroom (gone for the apartment — it was the "floor above the bed" and the bar over his upstairs window), and the bedroom's round window stands clear of the back-wall finish plane. His door (and every place's) now swings at his own crossings, not only at the visitor's approach. The pond: the water stands clear of the dirt and out-offsets it, so no dirt reads over it, and its collider stops the visitor at the waterline itself instead of mid-bank. DEC 3 PASS: SHIPPING PASS PHASE 2 LANDED (the pond in the square + pond bench, his chalkboard, creations display — ported hunk-by-hunk from the staged shipping-pass-2 lineage onto this one, stamp note in the phase-2 block below); the mixes + instrument-takes snapshot refreshed to his live record and the owner view given a live music path from the board (see BRAIN_MIXES_SNAPSHOT); per-instrument playback voices (see playInstrumentNote); the fabricated easel paintings removed (finishArtPiece is gone — only his real pieces show as his art); a Day count chip in the masthead, fed only by the feed's own dayCount field. SHIPPING PASS PHASE 1 (Dec 2): the staged town lineage merged hunk-by-hunk onto this production lineage (Arcade, shed sign, stair travel, street-name blanking, phone layout + defects, planting bed, masthead, flag asterisks) plus bench-sit and couch-session rendering; where the lineages overlapped (occupancy, shelf, doors, phone layout, masthead) production's own fixes stand. Dec 2, on top of the work-shed landing: THE FIX CREW PASS (the owner's standing order — fix everything the Dec 2 glitch hunt + access audit found broken; presentation and mechanics only, no choice math touched). (1) TREES: planting now reads surfaceHeight() — the west hill OR a backdrop ring dome, whichever stands taller — so the street-mouth trees the ring hills cross (surface 6.4–10.0 over their spots) are no longer swallowed to the canopy and read as floating; walking ground (groundHeight) is unchanged. (2) DOORS: the Library and Flower Shop doors take the established treatment — shut at rest, visitor swing capped at 1.0 rad (standing open at 2.0 put the Library's leaf through its wall; the Flower Shop door is the identical construction) — and the Music Shop's swing joins the capped set (its rest was already shut; its swing still clipped its pier). (3) WINDOWS: facade rows never place a small window over a storefront's big window (Flower Shop, Library, Arcade spans guarded), and every per-load random roll in window placement/glass/flower-boxes is now deterministic — the same town on every load, no flicker. The Studio's geometry was inspected: no placement defect (its facade carries no small windows; its one big window is exactly tiled) — the deterministic rolls cover what flickered there. (4) THE SHED HAS A SIGN: 'WORK SHED', a smaller plank of the standard make centred over its door (the standard panel cannot fit a 3.2 wall) — a cold visitor can now spot it. (5) PHONE: the masthead buttons wrap instead of running off the right edge in a scrollbar-less scroller (the masthead grows; --mast-h sized for two rows); the walk stick moves to the bottom LEFT and the map to the TOP RIGHT, as the owner asked; the dial rail rides above the stick. (6) THE CHIMNEY SUSPECT IS NOT REAL: every building's chimney is seated by the same formula (0.89 buried at its highest roof corner, 0.60 proud at the centre) — verified by sweep, nothing changed. (7) THE STAIRS WORK: the two discs that pushed the visitor out of the stair footprint are gone; the visitor climbs the real flight (playerFloorY follows the tread under him, eased), the upper floor gets its own furniture discs and a railing guard along the opening's west edge, and his eye rides the climb. Sideways entry mid-flight eases up through the stringer (a stated simplification); the under-stair void stays unenterable. (8) THE UPSTAIRS SHELF IS REAL: the seeded fake spines and fake pieces are gone; the shelf renders his record — kept books (bookshelf/keptBooks) as spines, his pieces as small objects — bare boards when the record is bare. (9) THE PLANTING BED reads multi-word species names (up to three words): 'sweet pea' renders — all 12 of his plantings, not 11. (10) OCCUPANCY LIGHTS: the living-room zone is reachable (zoning follows his act/fixture instead of an x-split every spot failed), and his house's unoccupied zones DIM to OCC_DIM_FRAC like every other building instead of dropping fully off. */
+var TOWN_BUILD_STAMP = '2026-12-16-shelf-published-fallback';   /* DEC 3 GAZEBO LIFE (the owner's word, same day: the new gazebo looked "dull, kind of creepy" — give the GAZEBO more life; the wider town graphics revamp stays held at his word, and nothing here is pushed to runxero.net): the gazebo is dressed, not rebuilt — four warm post lanterns with a breathing PointLight and a soft light pool on the water, pennant bunting in the flower bed's species colours around the roof rim, four hanging flower baskets, a low bench with cushions in each bay, a two-tone rug at the centre, and a vine up each post. Placement keeps every hung thing outside his crossing (bunting and baskets at r 2.5–2.6 over the water, lanterns on the posts' outer faces) and the benches clear of both deck centrelines, and NO collider is added, moved or removed — pond walkability is exactly the pond-bridge build's (route walks on all four arms + flood-fill re-run unchanged), and the Beats filmstrip still loads his full history oldest → newest with Oldest on Beat #1. DEC 3 POND BRIDGE + GAZEBO (the owner's order, after the domain went live — graphics otherwise untouched, at his word): a small gazebo at the pond's centre and a wooden deck crossing the water in an X, corner to corner, landing on the bank at all four diagonal sides. The pond's single water disc is replaced by a generated ring of colliders (addPondColliders) whose fields stop at the waterline everywhere EXCEPT along the two deck lines and the gazebo floor, which stay open — the crossing is walkable in the town's own push-out logic (route-walked bank to gazebo to far bank on all four arms; a flood-fill from the bank reaches no deeper than the bridge-mouth shallows), the gazebo's four posts carry small colliders so crossing threads between them, and the minimap draws the pond, the X and the gazebo where they stand. DEC 3 LEFTOVERS FIX (the owner's "So do it" on the bot-sweep leftovers): (1) BENCH SITS — the page now reads his benchSits record: visitorFeedToBrainData carries the feed's benchSits rows through and applyBrainNow keys the seated rendering off an exact tick match (isBenchSitBeat, the couch pattern), the diary-text heuristic kept as fallback — his real sit (tick 5540, sit #1) is the only one on record and no sit is invented. (2) CHALKBOARD — moved off the big see-in window (its span sat entirely inside the opening) to the clear east wall stretch at x 4.25. DEC 3 MIX VOICES (the owner's order: a mix must not sound like a piano when its layers are not piano — each layer sounds as its own instrument): his stored mixes carry no recipe, so recoverMixLayers recovers every non-piano layer by exact whole-take matching against his instrument takes, tags its notes for the per-instrument voices in updatePlayback, and the His Work panel names the layers it recovered; mixes that are truly all piano (Three piano clouds) stay piano. DEC 3 OWNER-FIX PASS (the owner's phone sightings + his silent-Play report): Play turns sound on and the playback clock holds while the audio context is down, so no take — piano, cello, any instrument, any mix — plays through unheard; converted take notes are time-sorted for the player; instrument names are normalised before the voice dispatch; the piano bus is a touch louder. His house: the solid mid-height trim band no longer slices his bedroom (gone for the apartment — it was the "floor above the bed" and the bar over his upstairs window), and the bedroom's round window stands clear of the back-wall finish plane. His door (and every place's) now swings at his own crossings, not only at the visitor's approach. The pond: the water stands clear of the dirt and out-offsets it, so no dirt reads over it, and its collider stops the visitor at the waterline itself instead of mid-bank. DEC 3 PASS: SHIPPING PASS PHASE 2 LANDED (the pond in the square + pond bench, his chalkboard, creations display — ported hunk-by-hunk from the staged shipping-pass-2 lineage onto this one, stamp note in the phase-2 block below); the mixes + instrument-takes snapshot refreshed to his live record and the owner view given a live music path from the board (see BRAIN_MIXES_SNAPSHOT); per-instrument playback voices (see playInstrumentNote); the fabricated easel paintings removed (finishArtPiece is gone — only his real pieces show as his art); a Day count chip in the masthead, fed only by the feed's own dayCount field. SHIPPING PASS PHASE 1 (Dec 2): the staged town lineage merged hunk-by-hunk onto this production lineage (Arcade, shed sign, stair travel, street-name blanking, phone layout + defects, planting bed, masthead, flag asterisks) plus bench-sit and couch-session rendering; where the lineages overlapped (occupancy, shelf, doors, phone layout, masthead) production's own fixes stand. Dec 2, on top of the work-shed landing: THE FIX CREW PASS (the owner's standing order — fix everything the Dec 2 glitch hunt + access audit found broken; presentation and mechanics only, no choice math touched). (1) TREES: planting now reads surfaceHeight() — the west hill OR a backdrop ring dome, whichever stands taller — so the street-mouth trees the ring hills cross (surface 6.4–10.0 over their spots) are no longer swallowed to the canopy and read as floating; walking ground (groundHeight) is unchanged. (2) DOORS: the Library and Flower Shop doors take the established treatment — shut at rest, visitor swing capped at 1.0 rad (standing open at 2.0 put the Library's leaf through its wall; the Flower Shop door is the identical construction) — and the Music Shop's swing joins the capped set (its rest was already shut; its swing still clipped its pier). (3) WINDOWS: facade rows never place a small window over a storefront's big window (Flower Shop, Library, Arcade spans guarded), and every per-load random roll in window placement/glass/flower-boxes is now deterministic — the same town on every load, no flicker. The Studio's geometry was inspected: no placement defect (its facade carries no small windows; its one big window is exactly tiled) — the deterministic rolls cover what flickered there. (4) THE SHED HAS A SIGN: 'WORK SHED', a smaller plank of the standard make centred over its door (the standard panel cannot fit a 3.2 wall) — a cold visitor can now spot it. (5) PHONE: the masthead buttons wrap instead of running off the right edge in a scrollbar-less scroller (the masthead grows; --mast-h sized for two rows); the walk stick moves to the bottom LEFT and the map to the TOP RIGHT, as the owner asked; the dial rail rides above the stick. (6) THE CHIMNEY SUSPECT IS NOT REAL: every building's chimney is seated by the same formula (0.89 buried at its highest roof corner, 0.60 proud at the centre) — verified by sweep, nothing changed. (7) THE STAIRS WORK: the two discs that pushed the visitor out of the stair footprint are gone; the visitor climbs the real flight (playerFloorY follows the tread under him, eased), the upper floor gets its own furniture discs and a railing guard along the opening's west edge, and his eye rides the climb. Sideways entry mid-flight eases up through the stringer (a stated simplification); the under-stair void stays unenterable. (8) THE UPSTAIRS SHELF IS REAL: the seeded fake spines and fake pieces are gone; the shelf renders his record — kept books (bookshelf/keptBooks) as spines, his pieces as small objects — bare boards when the record is bare. (9) THE PLANTING BED reads multi-word species names (up to three words): 'sweet pea' renders — all 12 of his plantings, not 11. (10) OCCUPANCY LIGHTS: the living-room zone is reachable (zoning follows his act/fixture instead of an x-split every spot failed), and his house's unoccupied zones DIM to OCC_DIM_FRAC like every other building instead of dropping fully off. */
 
 /* FIX CREW PASS 2 (Dec 2, later — from the owner's live inspection
    of his house and town on his own screen, plus a read-only
